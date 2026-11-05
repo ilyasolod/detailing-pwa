@@ -77,15 +77,53 @@ function centralSyncPlugin(): Plugin {
   }
 }
 
+// Plugin to serve clients/<slug>/ files dynamically during local development
+function clientsStaticPlugin(): Plugin {
+  const clientsRootDir = path.resolve(import.meta.dirname, 'clients')
+
+  return {
+    name: 'clients-static-plugin',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (req.url && req.url.startsWith('/clients/')) {
+          const cleanPath = req.url.split('?')[0].replace(/^\/clients\//, '')
+          const filePath = path.resolve(clientsRootDir, cleanPath)
+          if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+            const ext = path.extname(filePath).toLowerCase()
+            const mimeTypes: Record<string, string> = {
+              '.json': 'application/json',
+              '.webp': 'image/webp',
+              '.png': 'image/png',
+              '.jpg': 'image/jpeg',
+              '.jpeg': 'image/jpeg',
+              '.svg': 'image/svg+xml',
+            }
+            res.setHeader('Content-Type', mimeTypes[ext] || 'application/octet-stream')
+            fs.createReadStream(filePath).pipe(res)
+            return
+          }
+        }
+        next()
+      })
+    },
+  }
+}
+
 const basePath = process.env.VITE_BASE_PATH || '/'
 
 // https://vite.dev/config/
 export default defineConfig({
   base: basePath,
+  server: {
+    fs: {
+      allow: ['.', 'clients'],
+    },
+  },
   plugins: [
     react(),
     tailwindcss(),
     centralSyncPlugin(),
+    clientsStaticPlugin(),
     VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src',

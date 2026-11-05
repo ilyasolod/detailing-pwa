@@ -4,11 +4,11 @@
  * ============================================================================
  * Переключает источник данных в зависимости от режима:
  * - sheets: автономная работа с Google Таблицей клиента (без Supabase)
- * - demo  : работа через существующий detailing-engine (локальные демо-данные или Supabase)
+ * - demo  : работа через существующий detailing-engine или локальный client.json
  */
 
 import { isSheetsMode } from '../config/client-config'
-import type { CompanyPublicData, AvailableSlot, Booking, Company } from '../types/database'
+import type { CompanyPublicData, AvailableSlot, Booking, Company, Service, GalleryPhoto, WeeklyScheduleDay } from '../types/database'
 import {
   fetchSheetsConfig,
   fetchSheetsSlots,
@@ -21,6 +21,141 @@ import {
   getAvailableSlots as getAvailableSlotsEngine,
   createBooking as createBookingEngine,
 } from './detailing-engine'
+
+export interface ClientJsonRecord {
+  slug: string
+  studioName: string
+  tagline?: string
+  currency?: string
+  whatsapp: string
+  ownerEmail?: string
+  address?: string
+  colors?: {
+    primary?: string
+    accent?: string
+    themePreset?: string
+  }
+  logoUrl?: string
+  schedule?: {
+    openTime?: string
+    closeTime?: string
+    slotStepMin?: number
+    boxesCount?: number
+    maxDaysAhead?: number
+  }
+  services?: {
+    id: string
+    name: string
+    price: number
+    durationMin: number
+    description?: string
+    active?: boolean
+  }[]
+  photos?: string[]
+  isDemo?: boolean
+  scriptUrl?: string
+}
+
+// Кэш загруженных client.json для быстрого синхронного доступа к расписанию и слотам
+const clientDataMemoryCache = new Map<string, ClientJsonRecord>()
+
+/**
+ * Преобразование client.json (из папки clients/<slug>/) в формат CompanyPublicData
+ */
+export function adaptClientJsonToPublicData(
+  json: ClientJsonRecord,
+  slug: string
+): CompanyPublicData {
+  const companyId = `client-${slug}`
+  const primaryColor = json.colors?.primary || '#E5A93C'
+  const accentColor = json.colors?.accent || '#F59E0B'
+  const themePreset = json.colors?.themePreset || 'dark_studio'
+
+  const company: Company & { max_days_ahead?: number; email?: string; is_demo?: boolean } = {
+    id: companyId,
+    slug,
+    name: json.studioName || slug,
+    description: json.tagline || 'Профессиональный детейлинг автомобилей',
+    logo_url: json.logoUrl || null,
+    address: json.address || 'г. Алматы',
+    whatsapp_number: json.whatsapp || '77754757243',
+    timezone: 'Asia/Almaty',
+    active: true,
+    created_at: new Date().toISOString(),
+    duration_calculation_mode: 'sum',
+    design_settings: {
+      theme_preset: themePreset,
+      primary_color: primaryColor,
+      accent_color: accentColor,
+    },
+    max_days_ahead: json.schedule?.maxDaysAhead || 60,
+    email: json.ownerEmail || undefined,
+    is_demo: json.isDemo !== false,
+  } as any
+
+  const services: Service[] = (json.services || []).map((s, idx) => ({
+    id: s.id || `srv-${idx + 1}`,
+    company_id: companyId,
+    name: s.name,
+    description: s.description || null,
+    price_from: Number(s.price) || 0,
+    duration_minutes: Number(s.durationMin) || 60,
+    image_url: null,
+    active: s.active !== false,
+    sort_order: idx + 1,
+  }))
+
+  const openTime = json.schedule?.openTime || '09:00'
+  const closeTime = json.schedule?.closeTime || '20:00'
+
+  const weekly_schedule: WeeklyScheduleDay[] = [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+    id: `sched-${weekday}`,
+    company_id: companyId,
+    weekday,
+    is_working: true,
+    opening_time: openTime,
+    closing_time: closeTime,
+  }))
+
+  const rawPhotos = Array.isArray(json.photos) && json.photos.length > 0 ? json.photos : []
+  const gallery_photos: GalleryPhoto[] = rawPhotos.map((url, idx) => ({
+    id: `photo-${idx + 1}`,
+    company_id: companyId,
+    image_url: url,
+    sort_order: idx + 1,
+  }))
+
+  if (gallery_photos.length === 0) {
+    gallery_photos.push(
+      {
+        id: 'photo-1',
+        company_id: companyId,
+        image_url: 'https://images.unsplash.com/photo-1601362840469-51e4d8d58785?auto=format&fit=crop&w=1200&q=80',
+        sort_order: 1,
+      },
+      {
+        id: 'photo-2',
+        company_id: companyId,
+        image_url: 'https://images.unsplash.com/photo-1617814076367-b759c7d7e738?auto=format&fit=crop&w=1200&q=80',
+        sort_order: 2,
+      },
+      {
+        id: 'photo-3',
+        company_id: companyId,
+        image_url: 'https://images.unsplash.com/photo-1520340356584-f9917d1eea6f?auto=format&fit=crop&w=1200&q=80',
+        sort_order: 3,
+      }
+    )
+  }
+
+  return {
+    company,
+    services,
+    gallery_photos,
+    weekly_schedule,
+    schedule_breaks: [],
+  }
+}
 
 /**
  * Нормализация номера телефона для ссылки WhatsApp
@@ -46,6 +181,7 @@ export function formatCurrency(amount: number): string {
  * Получение всех публичных данных студии (название, контакты, услуги, график)
  */
 export async function getStudioData(slug = 'detail-lab'): Promise<CompanyPublicData | null> {
+  // 1. Боевой режим Google Таблицы (VITE_DATA_SOURCE=sheets)
   if (isSheetsMode()) {
     try {
       const config = await fetchSheetsConfig()
@@ -56,7 +192,28 @@ export async function getStudioData(slug = 'detail-lab'): Promise<CompanyPublicD
     }
   }
 
-  // Режим demo
+  // 2. Проверяем наличие персонализированного client.json (в папке /clients/<slug>/ или /client.json)
+  try {
+    const urlsToTry = [
+      `/clients/${encodeURIComponent(slug)}/client.json`,
+      `/client.json`,
+    ]
+    for (const url of urlsToTry) {
+      const res = await fetch(url)
+      if (res.ok) {
+        const clientJson = (await res.json()) as ClientJsonRecord
+        if (clientJson && (clientJson.studioName || clientJson.slug)) {
+          clientDataMemoryCache.set(slug, clientJson)
+          clientDataMemoryCache.set(clientJson.slug, clientJson)
+          return adaptClientJsonToPublicData(clientJson, slug)
+        }
+      }
+    }
+  } catch {
+    // client.json не найден — переходим к стандартным демо-компаниям
+  }
+
+  // 3. Стандартные встроенные демо-компании (detail-lab, auto-studio)
   return getCompanyBySlugEngine(slug)
 }
 
@@ -67,6 +224,7 @@ export function invalidateStudioCache(): void {
   if (isSheetsMode()) {
     invalidateSheetsConfigCache()
   }
+  clientDataMemoryCache.clear()
 }
 
 /**
@@ -86,7 +244,44 @@ export async function getAvailableSlots(
     return slots
   }
 
-  // Режим demo
+  // Если это клиент из Фабрики Клиентов (client.json)
+  const cachedClient = Array.from(clientDataMemoryCache.values()).find(
+    (c) => `client-${c.slug}` === companyId || c.slug === companyId || companyId === 'sheets-studio'
+  )
+  if (cachedClient) {
+    const openTime = cachedClient.schedule?.openTime || '09:00'
+    const closeTime = cachedClient.schedule?.closeTime || '20:00'
+    const stepMin = cachedClient.schedule?.slotStepMin || 30
+
+    const totalDuration = (cachedClient.services || [])
+      .filter((s) => serviceIds.includes(s.id))
+      .reduce((sum, s) => sum + (s.durationMin || 60), 0) || 60
+
+    const [openH = 9, openM = 0] = openTime.split(':').map(Number)
+    const [closeH = 20, closeM = 0] = closeTime.split(':').map(Number)
+    const openMin = openH * 60 + openM
+    const closeMin = closeH * 60 + closeM
+
+    const slots: AvailableSlot[] = []
+    let curr = openMin
+    while (curr + totalDuration <= closeMin) {
+      const h = Math.floor(curr / 60)
+      const m = curr % 60
+      const timeStr = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+      const startDate = new Date(`${dateStr}T${timeStr}:00`)
+      const endDate = new Date(startDate.getTime() + totalDuration * 60000)
+
+      slots.push({
+        starts_at: startDate.toISOString(),
+        ends_at: endDate.toISOString(),
+        formatted_time: timeStr,
+      })
+      curr += stepMin
+    }
+    return slots
+  }
+
+  // Режим demo мастер-шаблона
   return getAvailableSlotsEngine(companyId, serviceIds, dateStr)
 }
 
@@ -111,7 +306,6 @@ export interface SubmitBookingParams {
  */
 export async function submitBooking(params: SubmitBookingParams): Promise<Booking> {
   if (isSheetsMode()) {
-    // Извлекаем YYYY-MM-DD и HH:mm из ISO startsAt
     const dateObj = new Date(params.startsAt)
     const year = dateObj.getFullYear()
     const month = String(dateObj.getMonth() + 1).padStart(2, '0')
@@ -135,7 +329,44 @@ export async function submitBooking(params: SubmitBookingParams): Promise<Bookin
     })
   }
 
-  // Режим demo
+  // Если это клиент из Фабрики Клиентов (client.json в демо-режиме)
+  const cachedClient = Array.from(clientDataMemoryCache.values()).find(
+    (c) => `client-${c.slug}` === params.companyId || c.slug === params.companyId
+  )
+  if (cachedClient) {
+    const bookingNum = 'DT-DEMO-' + Math.floor(1000 + Math.random() * 9000)
+    const matchedServices = (cachedClient.services || []).filter((s) => params.serviceIds.includes(s.id))
+    const totalPrice = matchedServices.reduce((sum, s) => sum + s.price, 0)
+    const totalDuration = matchedServices.reduce((sum, s) => sum + s.durationMin, 0) || 60
+
+    const startDate = new Date(params.startsAt)
+    const endDate = new Date(startDate.getTime() + totalDuration * 60000)
+
+    return {
+      id: bookingNum,
+      company_id: params.companyId,
+      public_code: bookingNum,
+      client_name: params.clientName,
+      client_phone: params.clientPhone,
+      car_make: params.carMake,
+      car_model: params.carModel,
+      services_snapshot: matchedServices.map((s) => ({
+        id: s.id,
+        name: s.name,
+        price_from: s.price,
+        duration_minutes: s.durationMin,
+      })),
+      total_price_from: totalPrice,
+      total_duration_minutes: totalDuration,
+      starts_at: startDate.toISOString(),
+      ends_at: endDate.toISOString(),
+      status: 'pending',
+      expires_at: new Date(Date.now() + 30 * 60000).toISOString(),
+      created_at: new Date().toISOString(),
+    }
+  }
+
+  // Режим demo мастер-шаблона
   return createBookingEngine({
     companyId: params.companyId,
     serviceIds: params.serviceIds,
@@ -152,36 +383,39 @@ export async function submitBooking(params: SubmitBookingParams): Promise<Bookin
  * Построение ссылки на диалог в WhatsApp с готовым текстом заявки
  */
 export function buildWhatsAppLink(company: Company, booking: Booking): string {
-  const cleanNumber = normalizeWhatsAppNumber(company.whatsapp_number)
+  const phoneDigits = normalizeWhatsAppNumber(company.whatsapp_number)
 
   const dateObj = new Date(booking.starts_at)
-  const day = String(dateObj.getDate()).padStart(2, '0')
-  const month = String(dateObj.getMonth() + 1).padStart(2, '0')
-  const year = dateObj.getFullYear()
-  const hours = String(dateObj.getHours()).padStart(2, '0')
-  const mins = String(dateObj.getMinutes()).padStart(2, '0')
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const dateStr = `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}`
+  const startTimeStr = `${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}`
 
-  const dateStr = `${day}.${month}.${year}`
-  const timeStr = `${hours}:${mins}`
+  const endDateObj = new Date(booking.ends_at)
+  const endTimeStr = `${pad(endDateObj.getHours())}:${pad(endDateObj.getMinutes())}`
 
-  const servicesList = booking.services_snapshot
-    .map((s, idx) => `${idx + 1}. ${s.name} — от ${formatCurrency(s.price_from)}`)
-    .join('\n')
+  const servicesList = (booking.services_snapshot || [])
+    .map((s) => s.name)
+    .join(', ')
 
-  const message = `Здравствуйте! Заявка №${booking.public_code}
+  const carInfo = `${booking.car_make} ${booking.car_model}`.trim() || 'Автомобиль'
 
-Студия: ${company.name}
-Клиент: ${booking.client_name}
-Телефон: +${normalizeWhatsAppNumber(booking.client_phone)}
-Автомобиль: ${booking.car_make} ${booking.car_model}
+  const messageLines = [
+    `Здравствуйте, ${company.name}! 👋`,
+    ``,
+    `Хочу подтвердить запись на детейлинг:`,
+    `• Номер заявки: ${booking.public_code || booking.id}`,
+    `• Дата: ${dateStr}`,
+    `• Время: с ${startTimeStr} до ${endTimeStr}`,
+    `• Автомобиль: ${carInfo}`,
+    `• Услуги: ${servicesList}`,
+    `• Примерная сумма: ${formatCurrency(booking.total_price_from)}`,
+    ``,
+    `Мое имя: ${booking.client_name}`,
+    `Телефон: +${booking.client_phone}`,
+    ``,
+    `Подскажите, бронь подтверждена?`,
+  ]
 
-Выбранные услуги:
-${servicesList}
-
-Дата и время: ${dateStr}, ${timeStr}
-Предварительная стоимость: ${formatCurrency(booking.total_price_from)}
-
-Пожалуйста, подтвердите мою запись!`
-
-  return `https://wa.me/${cleanNumber}?text=${encodeURIComponent(message)}`
+  const text = encodeURIComponent(messageLines.join('\n'))
+  return `https://wa.me/${phoneDigits}?text=${text}`
 }

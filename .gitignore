@@ -7,15 +7,28 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
+# Dependencies
+node_modules/
+
+# Production and distribution builds
 dist
-dist-ssr
-*.local
+dist*
+dist-clients/
+dist-demos/
+dist-pages/
+dist-ssr/
+dev-dist/
+
+# Client factory and archives
+clients/
+archive/
 
 # Environment variables and secrets
 .env
 .env.*
+.env.local
 !.env.example
+*.local
 
 # Temporary and scratch files
 scratch/
@@ -38,12 +51,7 @@ skills-lock.json
 *.sln
 *.sw?
 
-# Build and test artifacts
-dev-dist/
-test-results/
 # Temporary user copies
-*копия*
+*РєРѕРїРёСЏ*
 *copy*
-
 *.txt
-

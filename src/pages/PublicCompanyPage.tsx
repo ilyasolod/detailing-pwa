@@ -175,6 +175,17 @@ export const PublicCompanyPage: React.FC = () => {
       {/* 8. Footer Contacts & Schedule */}
       <FooterBlock company={company} schedule={weekly_schedule} brandColor={brandColor} />
 
+      {/* Ненавязчивая плашка демо-версии */}
+      {Boolean((company as any).is_demo) && (
+        <aside
+          aria-label="Демонстрационный режим"
+          className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full bg-black/80 border border-amber-500/40 px-3.5 py-1.5 text-[11px] font-semibold text-amber-300 backdrop-blur-md shadow-2xl pointer-events-none select-none"
+        >
+          <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
+          Демо-версия сайта
+        </aside>
+      )}
+
       {/* Booking Success Modal & WhatsApp Redirect */}
       {createdBooking && (
         <BookingSuccessModal
