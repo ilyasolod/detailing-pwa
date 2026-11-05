@@ -218,7 +218,7 @@ export async function createSheetsBooking(params: CreateBookingParams): Promise<
     if (!data.ok) {
       const code = data.error || 'UNKNOWN'
       if (code === 'SLOT_TAKEN') {
-        throw new Error('SLOT_TAKEN: Это время только что заняли, выберите другое')
+        throw new Error(data.message || 'SLOT_TAKEN: Это время только что заняли, выберите другое')
       }
       if (code === 'TOO_MANY_REQUESTS') {
         throw new Error('Слишком много заявок с этого номера. Пожалуйста, подождите или напишите в WhatsApp.')

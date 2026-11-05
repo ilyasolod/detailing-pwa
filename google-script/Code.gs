@@ -404,35 +404,41 @@ function handleCreateBooking(payload) {
     }
 
     // 4.1. Защита от дублей при повторных запросах (Lost Response):
-    // Если за последние 10 минут уже создана активная запись с тем же телефоном,
-    // датой и временем начала — возвращаем существующую запись, не создавая дубликат
     var bookingsSheet = ss.getSheetByName(SHEET_BOOKINGS);
     if (!bookingsSheet) {
       throw new Error('Лист «' + SHEET_BOOKINGS + '» не найден в таблице');
     }
 
     var existingData = bookingsSheet.getDataRange().getValues();
-    var tenMinutesAgoMs = Date.now() - 10 * 60 * 1000;
+    var fifteenSecondsAgoMs = Date.now() - 15 * 1000;
 
     for (var ed = existingData.length - 1; ed >= 1; ed--) {
       var row = existingData[ed];
-      var rowCreatedAtStr = String(row[1] || '').trim().replace(/^'/, '');
-      var rowDate = String(row[2] || '').trim().replace(/^'/, '');
-      var rowTime = String(row[3] || '').trim().replace(/^'/, '');
+      var rowCreatedAtRaw = row[1];
+      var rowDate = normalizeDateValue(row[2], ss);
+      var rowTime = normalizeTimeValue(row[3], ss);
       var rowPhone = normalizePhone(row[6] || '');
       var rowStatus = String(row[10] || '').trim();
 
       if (rowPhone === clientPhone && rowDate === dateStr && rowTime === timeStr && (rowStatus === 'Новая' || rowStatus === 'Подтверждена')) {
-        var rowCreatedDate = new Date(rowCreatedAtStr.replace(' ', 'T') + '+05:00');
-        var isRecent = isNaN(rowCreatedDate.getTime()) || (rowCreatedDate.getTime() >= tenMinutesAgoMs);
-        if (isRecent) {
+        var rowCreatedTimeMs = 0;
+        if (rowCreatedAtRaw instanceof Date) {
+          rowCreatedTimeMs = rowCreatedAtRaw.getTime();
+        } else {
+          var str = String(rowCreatedAtRaw || '').trim().replace(/^'/, '');
+          var parsed = new Date(str.replace(' ', 'T') + '+05:00');
+          rowCreatedTimeMs = isNaN(parsed.getTime()) ? 0 : parsed.getTime();
+        }
+
+        // Если это повторный клик или сбой сети прямо во время отправки (до 15 секунд) - возвращаем созданную бронь
+        if (rowCreatedTimeMs >= fifteenSecondsAgoMs) {
           return jsonResponse({
             ok: true,
             data: {
               bookingId: String(row[0]).replace(/^'/, ''),
               date: rowDate,
               time: rowTime,
-              endTime: String(row[4] || '').replace(/^'/, ''),
+              endTime: normalizeTimeValue(row[4], ss),
               totalPrice: parseFloat(row[9]) || totalPrice,
               totalDurationMin: totalDuration,
               services: servicesList,
@@ -442,6 +448,14 @@ function handleCreateBooking(payload) {
             }
           });
         }
+
+        // Если же прошло больше 15 секунд (пользователь сознательно пробует записаться повторно на то же время) -
+        // отклоняем заявку и выводим понятное сообщение
+        return jsonResponse({
+          ok: false,
+          error: 'SLOT_TAKEN',
+          message: 'Вы уже записаны на это время (номер брони ' + String(row[0]) + '). Выберите другое время или напишите нам в WhatsApp.'
+        });
       }
     }
 
@@ -574,7 +588,13 @@ function readSettings(ss) {
   var data = sheet.getDataRange().getValues();
   for (var i = 1; i < data.length; i++) { // Пропускаем строку заголовков
     var key = String(data[i][0] || '').trim().toLowerCase();
-    var val = String(data[i][1] || '').trim();
+    var rawVal = data[i][1];
+    var val = '';
+    if (rawVal instanceof Date) {
+      val = Utilities.formatDate(rawVal, ss.getSpreadsheetTimeZone() || 'Asia/Almaty', 'HH:mm');
+    } else {
+      val = String(rawVal === null || rawVal === undefined ? '' : rawVal).trim();
+    }
     if (key) {
       settings[key] = val;
     }
@@ -638,15 +658,15 @@ function readActiveBookingsForDate(ss, targetDateStr) {
 
   var data = sheet.getDataRange().getValues();
   for (var i = 1; i < data.length; i++) {
-    var rowDate = String(data[i][2] || '').trim().replace(/^'/, '');
+    var rowDate = normalizeDateValue(data[i][2], ss);
     var status = String(data[i][10] || '').trim();
 
     // Запись активна, только если статус «Новая» или «Подтверждена»
     var isActiveStatus = (status === 'Новая' || status === 'Подтверждена');
 
     if (rowDate === targetDateStr && isActiveStatus) {
-      var startTime = String(data[i][3] || '').trim().replace(/^'/, '');
-      var endTime = String(data[i][4] || '').trim().replace(/^'/, '');
+      var startTime = normalizeTimeValue(data[i][3], ss);
+      var endTime = normalizeTimeValue(data[i][4], ss);
 
       if (isValidTimeString(startTime) && isValidTimeString(endTime)) {
         bookings.push({
@@ -670,10 +690,10 @@ function readBlocksForDate(ss, targetDateStr) {
 
   var data = sheet.getDataRange().getValues();
   for (var i = 1; i < data.length; i++) {
-    var bDate = String(data[i][0] || '').trim().replace(/^'/, '');
+    var bDate = normalizeDateValue(data[i][0], ss);
     if (bDate === targetDateStr) {
-      var bStart = String(data[i][1] || '').trim().replace(/^'/, '');
-      var bEnd = String(data[i][2] || '').trim().replace(/^'/, '');
+      var bStart = normalizeTimeValue(data[i][1], ss);
+      var bEnd = normalizeTimeValue(data[i][2], ss);
       var reason = String(data[i][3] || '').trim();
 
       if (!bStart || !bEnd) {
@@ -743,6 +763,79 @@ function isValidTimeString(str) {
  */
 function normalizePhone(str) {
   return String(str).replace(/\D/g, '');
+}
+
+/**
+ * Универсальное извлечение даты в формате YYYY-MM-DD
+ * Корректно работает, если в ячейке:
+ * 1) Date-объект JavaScript (когда Google Sheets автоматически распознал дату)
+ * 2) Строка "YYYY-MM-DD" (с апострофом или без)
+ * 3) Строка "DD.MM.YYYY" (русский формат даты при ручном вводе)
+ * 4) Строка "MM/DD/YYYY" (американский формат)
+ */
+function normalizeDateValue(val, ss) {
+  if (!val && val !== 0) return '';
+  if (val instanceof Date) {
+    try {
+      var tz = (ss && typeof ss.getSpreadsheetTimeZone === 'function')
+        ? ss.getSpreadsheetTimeZone()
+        : 'Asia/Almaty';
+      return Utilities.formatDate(val, tz, 'yyyy-MM-dd');
+    } catch (e) {
+      var y = val.getFullYear();
+      var m = val.getMonth() + 1;
+      var d = val.getDate();
+      return y + '-' + (m < 10 ? '0' + m : m) + '-' + (d < 10 ? '0' + d : d);
+    }
+  }
+  var str = String(val).trim().replace(/^'/, '');
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    return str;
+  }
+  var ruMatch = str.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+  if (ruMatch) {
+    var day = ruMatch[1].length === 1 ? '0' + ruMatch[1] : ruMatch[1];
+    var month = ruMatch[2].length === 1 ? '0' + ruMatch[2] : ruMatch[2];
+    return ruMatch[3] + '-' + month + '-' + day;
+  }
+  var usMatch = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (usMatch) {
+    var um = usMatch[1].length === 1 ? '0' + usMatch[1] : usMatch[1];
+    var ud = usMatch[2].length === 1 ? '0' + usMatch[2] : usMatch[2];
+    return usMatch[3] + '-' + um + '-' + ud;
+  }
+  return str;
+}
+
+/**
+ * Универсальное извлечение времени в формате HH:mm
+ * Корректно работает, если в ячейке:
+ * 1) Date-объект JavaScript (когда Google Sheets автоматически распознал время)
+ * 2) Строка "HH:mm" (с апострофом или без)
+ * 3) Строка "HH:mm:ss"
+ */
+function normalizeTimeValue(val, ss) {
+  if (!val && val !== 0) return '';
+  if (val instanceof Date) {
+    try {
+      var tz = (ss && typeof ss.getSpreadsheetTimeZone === 'function')
+        ? ss.getSpreadsheetTimeZone()
+        : 'Asia/Almaty';
+      return Utilities.formatDate(val, tz, 'HH:mm');
+    } catch (e) {
+      var h = val.getHours();
+      var min = val.getMinutes();
+      return (h < 10 ? '0' + h : h) + ':' + (min < 10 ? '0' + min : min);
+    }
+  }
+  var str = String(val).trim().replace(/^'/, '');
+  var match = str.match(/^([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/);
+  if (match) {
+    var hh = match[1].length === 1 ? '0' + match[1] : match[1];
+    var mm = match[2];
+    return hh + ':' + mm;
+  }
+  return str;
 }
 
 /**

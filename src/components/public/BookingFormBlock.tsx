@@ -244,8 +244,14 @@ export const BookingFormBlock: React.FC<BookingFormBlockProps> = ({
       }
     } catch (err: unknown) {
       const rawMessage = err instanceof Error ? err.message : ''
-      if (rawMessage.includes('SLOT_TAKEN')) {
-        setFormError('Это время только что заняли, выберите другое')
+      if (
+        rawMessage.includes('SLOT_TAKEN') ||
+        rawMessage.includes('занято') ||
+        rawMessage.includes('записаны') ||
+        rawMessage.includes('занят')
+      ) {
+        const cleanMsg = rawMessage.replace(/^Error:\s*/, '').replace(/^SLOT_TAKEN:\s*/, '').trim()
+        setFormError(cleanMsg || 'Это время только что заняли, выберите другое')
         // Автоматически обновляем свободные слоты
         setSlotsRetryCount((c) => c + 1)
       } else if (rawMessage.includes('different booking parameters')) {
