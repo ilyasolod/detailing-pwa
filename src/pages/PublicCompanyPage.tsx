@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { useParams } from 'react-router'
 import type { CompanyPublicData, Booking } from '../types/database'
-import { getCompanyBySlug } from '../lib/detailing-engine'
+import { getStudioData, invalidateStudioCache } from '../lib/data-provider'
 import { getCompanyCssVariables } from '../lib/theme'
 import { HeroBlock } from '../components/public/HeroBlock'
 import { PortfolioBlock } from '../components/public/PortfolioBlock'
@@ -38,7 +38,7 @@ export const PublicCompanyPage: React.FC = () => {
     setError(null)
     setIsNotFound(false)
 
-    getCompanyBySlug(slug)
+    getStudioData(slug)
       .then((res) => {
         if (!isCurrent) return
         if (!res) {
@@ -69,6 +69,7 @@ export const PublicCompanyPage: React.FC = () => {
   }, [slug, retryCount])
 
   const handleRetry = () => {
+    invalidateStudioCache()
     setRetryCount((prev) => prev + 1)
   }
 

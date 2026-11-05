@@ -41,3 +41,9 @@ skills-lock.json
 # Build and test artifacts
 dev-dist/
 test-results/
+# Temporary user copies
+*копия*
+*copy*
+
+*.txt
+

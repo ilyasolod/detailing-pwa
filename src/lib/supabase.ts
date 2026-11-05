@@ -1,10 +1,14 @@
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from './database.types'
+import { isSheetsMode } from '../config/client-config'
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || ''
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || ''
+// В режиме 'sheets' клиент Supabase полностью отключается
+const isSheets = isSheetsMode()
+const supabaseUrl = isSheets ? '' : (import.meta.env.VITE_SUPABASE_URL || '')
+const supabaseAnonKey = isSheets ? '' : (import.meta.env.VITE_SUPABASE_ANON_KEY || '')
 
 const initialConfigured = Boolean(
+  !isSheets &&
   supabaseUrl &&
   supabaseAnonKey &&
   !supabaseUrl.includes('placeholder') &&
@@ -18,14 +22,14 @@ const initialConfigured = Boolean(
 export let isSupabaseConfigured = initialConfigured
 
 export function setSupabaseConfigured(value: boolean): void {
-  isSupabaseConfigured = value
+  isSupabaseConfigured = isSheets ? false : value
 }
 
 export function resetSupabaseConfigured(): void {
   isSupabaseConfigured = initialConfigured
 }
 
-export const supabase = (supabaseUrl && supabaseAnonKey)
+export const supabase = (!isSheets && supabaseUrl && supabaseAnonKey)
   ? createClient<Database>(supabaseUrl, supabaseAnonKey, {
       auth: {
         persistSession: true,

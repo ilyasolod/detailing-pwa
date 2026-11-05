@@ -403,7 +403,49 @@ function handleCreateBooking(payload) {
       });
     }
 
-    // Проверяем блокировки на дату
+    // 4.1. Защита от дублей при повторных запросах (Lost Response):
+    // Если за последние 10 минут уже создана активная запись с тем же телефоном,
+    // датой и временем начала — возвращаем существующую запись, не создавая дубликат
+    var bookingsSheet = ss.getSheetByName(SHEET_BOOKINGS);
+    if (!bookingsSheet) {
+      throw new Error('Лист «' + SHEET_BOOKINGS + '» не найден в таблице');
+    }
+
+    var existingData = bookingsSheet.getDataRange().getValues();
+    var tenMinutesAgoMs = Date.now() - 10 * 60 * 1000;
+
+    for (var ed = existingData.length - 1; ed >= 1; ed--) {
+      var row = existingData[ed];
+      var rowCreatedAtStr = String(row[1] || '').trim().replace(/^'/, '');
+      var rowDate = String(row[2] || '').trim().replace(/^'/, '');
+      var rowTime = String(row[3] || '').trim().replace(/^'/, '');
+      var rowPhone = normalizePhone(row[6] || '');
+      var rowStatus = String(row[10] || '').trim();
+
+      if (rowPhone === clientPhone && rowDate === dateStr && rowTime === timeStr && (rowStatus === 'Новая' || rowStatus === 'Подтверждена')) {
+        var rowCreatedDate = new Date(rowCreatedAtStr.replace(' ', 'T') + '+05:00');
+        var isRecent = isNaN(rowCreatedDate.getTime()) || (rowCreatedDate.getTime() >= tenMinutesAgoMs);
+        if (isRecent) {
+          return jsonResponse({
+            ok: true,
+            data: {
+              bookingId: String(row[0]).replace(/^'/, ''),
+              date: rowDate,
+              time: rowTime,
+              endTime: String(row[4] || '').replace(/^'/, ''),
+              totalPrice: parseFloat(row[9]) || totalPrice,
+              totalDurationMin: totalDuration,
+              services: servicesList,
+              clientName: String(row[5] || clientName),
+              clientPhone: rowPhone,
+              car: String(row[7] || carFull)
+            }
+          });
+        }
+      }
+    }
+
+    // 4.2. Проверяем блокировки на дату
     var blocks = readBlocksForDate(ss, dateStr);
     for (var bi = 0; bi < blocks.length; bi++) {
       var blk = blocks[bi];
@@ -440,20 +482,15 @@ function handleCreateBooking(payload) {
     var carFull = (carMake + ' ' + carModel).trim() || 'Не указан';
     var servicesText = servicesList.join(', ');
 
-    // Записываем новую строку в лист «Записи»
-    var bookingsSheet = ss.getSheetByName(SHEET_BOOKINGS);
-    if (!bookingsSheet) {
-      throw new Error('Лист «' + SHEET_BOOKINGS + '» не найден в таблице');
-    }
-
+    // Записываем новую строку в лист «Записи» без лишних кавычек
     bookingsSheet.appendRow([
-      "'" + bookingNumber,
-      "'" + nowTimestamp,
-      "'" + dateStr,
-      "'" + timeStr,
-      "'" + endTimeStr,
+      bookingNumber,
+      nowTimestamp,
+      dateStr,
+      timeStr,
+      endTimeStr,
       clientName,
-      "'" + clientPhone,
+      clientPhone,
       carFull,
       servicesText,
       totalPrice,
@@ -601,15 +638,15 @@ function readActiveBookingsForDate(ss, targetDateStr) {
 
   var data = sheet.getDataRange().getValues();
   for (var i = 1; i < data.length; i++) {
-    var rowDate = String(data[i][2] || '').trim();
+    var rowDate = String(data[i][2] || '').trim().replace(/^'/, '');
     var status = String(data[i][10] || '').trim();
 
     // Запись активна, только если статус «Новая» или «Подтверждена»
     var isActiveStatus = (status === 'Новая' || status === 'Подтверждена');
 
     if (rowDate === targetDateStr && isActiveStatus) {
-      var startTime = String(data[i][3] || '').trim();
-      var endTime = String(data[i][4] || '').trim();
+      var startTime = String(data[i][3] || '').trim().replace(/^'/, '');
+      var endTime = String(data[i][4] || '').trim().replace(/^'/, '');
 
       if (isValidTimeString(startTime) && isValidTimeString(endTime)) {
         bookings.push({
@@ -633,10 +670,10 @@ function readBlocksForDate(ss, targetDateStr) {
 
   var data = sheet.getDataRange().getValues();
   for (var i = 1; i < data.length; i++) {
-    var bDate = String(data[i][0] || '').trim();
+    var bDate = String(data[i][0] || '').trim().replace(/^'/, '');
     if (bDate === targetDateStr) {
-      var bStart = String(data[i][1] || '').trim();
-      var bEnd = String(data[i][2] || '').trim();
+      var bStart = String(data[i][1] || '').trim().replace(/^'/, '');
+      var bEnd = String(data[i][2] || '').trim().replace(/^'/, '');
       var reason = String(data[i][3] || '').trim();
 
       if (!bStart || !bEnd) {

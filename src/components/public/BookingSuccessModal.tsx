@@ -1,7 +1,8 @@
 import React from 'react'
 import type { Company, Booking } from '../../types/database'
 import { CheckCircle, WhatsappLogo, X, Clock } from '@phosphor-icons/react'
-import { buildWhatsAppLink, formatDurationHuman } from '../../lib/detailing-engine'
+import { formatDurationHuman } from '../../lib/detailing-engine'
+import { buildWhatsAppLink } from '../../lib/data-provider'
 
 interface BookingSuccessModalProps {
   company: Company

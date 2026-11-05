@@ -11,12 +11,12 @@ import {
   WhatsappLogo,
   ArrowCounterClockwise,
 } from '@phosphor-icons/react'
+import { formatDurationHuman } from '../../lib/detailing-engine'
 import {
   getAvailableSlots,
-  createBooking,
-  formatDurationHuman,
+  submitBooking,
   buildWhatsAppLink,
-} from '../../lib/detailing-engine'
+} from '../../lib/data-provider'
 
 interface BookingFormBlockProps {
   company: Company
@@ -80,6 +80,7 @@ export const BookingFormBlock: React.FC<BookingFormBlockProps> = ({
   const [clientPhone, setClientPhone] = useState<string>('+7 ')
   const [carMake, setCarMake] = useState<string>('')
   const [carModel, setCarModel] = useState<string>('')
+  const [website, setWebsite] = useState<string>('') // Honeypot-поле защиты от спама
 
   // State
   const [submitting, setSubmitting] = useState<boolean>(false)
@@ -202,7 +203,7 @@ export const BookingFormBlock: React.FC<BookingFormBlockProps> = ({
 
     setSubmitting(true)
     try {
-      const booking = await createBooking({
+      const booking = await submitBooking({
         companyId: company.id,
         serviceIds: selectedServiceIds,
         clientName,
@@ -210,6 +211,7 @@ export const BookingFormBlock: React.FC<BookingFormBlockProps> = ({
         carMake,
         carModel,
         startsAt: selectedSlot.starts_at,
+        website,
         idempotencyKey,
       })
 
@@ -242,11 +244,15 @@ export const BookingFormBlock: React.FC<BookingFormBlockProps> = ({
       }
     } catch (err: unknown) {
       const rawMessage = err instanceof Error ? err.message : ''
-      if (rawMessage.includes('different booking parameters')) {
+      if (rawMessage.includes('SLOT_TAKEN')) {
+        setFormError('Это время только что заняли, выберите другое')
+        // Автоматически обновляем свободные слоты
+        setSlotsRetryCount((c) => c + 1)
+      } else if (rawMessage.includes('different booking parameters')) {
         setFormError('Данные заявки были изменены после отправки. Пожалуйста, обновите страницу или повторите выбор времени.')
       } else {
         setFormError(
-          rawMessage || 'Не удалось создать заявку. Попробуйте выбрать другой интервал времени.'
+          rawMessage.replace(/^Error:\s*/, '') || 'Не удалось создать заявку. Попробуйте выбрать другой интервал времени.'
         )
       }
     } finally {
@@ -352,8 +358,8 @@ export const BookingFormBlock: React.FC<BookingFormBlockProps> = ({
               </label>
               {loadingSlots && (
                 <span className="flex items-center gap-1.5 text-xs text-zinc-400">
-                  <SpinnerGap size={14} className="animate-spin" />
-                  Расчёт интервалов...
+                  <SpinnerGap size={14} className="animate-spin text-amber-400" />
+                  Подбираем свободное время...
                 </span>
               )}
             </div>
@@ -510,6 +516,18 @@ export const BookingFormBlock: React.FC<BookingFormBlockProps> = ({
                 {hasCar ? `✓ Авто (${carMake} ${carModel})` : '○ Марка и модель авто'}
               </span>
             </div>
+          </div>
+
+          {/* Скрытая ловушка от ботов (Honeypot) */}
+          <div style={{ display: 'none' }} aria-hidden="true">
+            <input
+              type="text"
+              name="website"
+              tabIndex={-1}
+              autoComplete="off"
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+            />
           </div>
 
           {/* Form Error Alert */}

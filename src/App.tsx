@@ -1,8 +1,9 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router'
+import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { PublicCompanyPage } from './pages/PublicCompanyPage'
 import { initializeDetailingStore } from './lib/detailing-engine'
+import { isSheetsMode } from './config/client-config'
 
 // Code-split AdminPage to reduce public customer bundle size below 500 kB
 const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })))
@@ -22,6 +23,11 @@ const queryClient = new QueryClient({
 // Default company slug for single-tenant / primary studio root access
 const defaultCompanySlug = import.meta.env.VITE_DEFAULT_COMPANY_SLUG || 'detail-lab'
 
+function RedirectToCompany() {
+  const { slug } = useParams<{ slug: string }>()
+  return <Navigate to={`/c/${slug || defaultCompanySlug}`} replace />
+}
+
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -34,20 +40,27 @@ export function App() {
           <Route
             path="/c/:slug/admin"
             element={
-              <Suspense
-                fallback={
-                  <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400">
-                    <div className="w-8 h-8 border-2 border-amber-500/30 border-t-amber-500 rounded-full animate-spin" />
-                  </div>
-                }
-              >
-                <AdminPage />
-              </Suspense>
+              isSheetsMode() ? (
+                <RedirectToCompany />
+              ) : (
+                <Suspense
+                  fallback={
+                    <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400">
+                      <div className="w-8 h-8 border-2 border-amber-500/30 border-t-amber-500 rounded-full animate-spin" />
+                    </div>
+                  }
+                >
+                  <AdminPage />
+                </Suspense>
+              )
             }
           />
 
-          {/* Direct /admin redirects to primary studio admin */}
-          <Route path="/admin" element={<Navigate to={`/c/${defaultCompanySlug}/admin`} replace />} />
+          {/* Direct /admin redirects to primary studio admin in demo mode, or root in sheets mode */}
+          <Route
+            path="/admin"
+            element={<Navigate to={isSheetsMode() ? `/c/${defaultCompanySlug}` : `/c/${defaultCompanySlug}/admin`} replace />}
+          />
 
           {/* Neutral Root: Redirects directly to primary studio, no competitor listing */}
           <Route path="/" element={<Navigate to={`/c/${defaultCompanySlug}`} replace />} />
