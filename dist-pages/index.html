@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Платформа демонстрационных сайтов детейлинга</title>
+    <link rel="icon" type="image/svg+xml" href="/auto-studio/favicon.svg" />
+    <style>
+      :root {
+        --bg: #0A0A0C;
+        --card-bg: #141418;
+        --card-border: #23232A;
+        --card-hover: #1C1C22;
+        --primary: #F59E0B;
+        --text: #F4F4F6;
+        --muted: #9CA3AF;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        background-color: var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        padding: 40px 20px;
+      }
+      .container {
+        max-width: 960px;
+        margin: 0 auto;
+        width: 100%;
+      }
+      header {
+        margin-bottom: 40px;
+        text-align: center;
+      }
+      h1 {
+        font-size: 2rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        margin-bottom: 12px;
+        background: linear-gradient(135deg, #FFF 0%, #A1A1AA 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+      p.subtitle {
+        color: var(--muted);
+        font-size: 0.95rem;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 20px;
+      }
+      .card {
+        background: var(--card-bg);
+        border: 1px solid var(--card-border);
+        border-radius: 16px;
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        transition: transform 0.2s, border-color 0.2s, background-color 0.2s;
+        text-decoration: none;
+        color: inherit;
+      }
+      .card:hover {
+        transform: translateY(-2px);
+        border-color: var(--primary);
+        background-color: var(--card-hover);
+      }
+      .card-badge {
+        display: inline-block;
+        align-self: flex-start;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        background: rgba(245, 158, 11, 0.15);
+        color: var(--primary);
+        margin-bottom: 14px;
+      }
+      .card-title {
+        font-size: 1.2rem;
+        font-weight: 700;
+        margin-bottom: 8px;
+        color: #FFF;
+      }
+      .card-desc {
+        color: var(--muted);
+        font-size: 0.85rem;
+        line-height: 1.4;
+        margin-bottom: 20px;
+        flex-grow: 1;
+      }
+      .card-actions {
+        display: flex;
+        gap: 10px;
+      }
+      .btn {
+        flex: 1;
+        text-align: center;
+        padding: 10px 14px;
+        border-radius: 10px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        text-decoration: none;
+        transition: opacity 0.2s;
+      }
+      .btn-primary {
+        background: var(--primary);
+        color: #000;
+      }
+      .btn-secondary {
+        background: #27272A;
+        color: #E4E4E7;
+      }
+      .btn:hover {
+        opacity: 0.9;
+      }
+      footer {
+        margin-top: 60px;
+        text-align: center;
+        color: #52525B;
+        font-size: 0.8rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>Клиентские демонстрационные сайты</h1>
+        <p class="subtitle">Индивидуальные PWA-решения для детейлинг-центров и автосервисов</p>
+      </header>
+
+      <div class="grid">
+        
+        <div class="card">
+          <span class="card-badge">/auto-studio/</span>
+          <h2 class="card-title">Detailing PWA — Онлайн-запись и управление</h2>
+          <p class="card-desc">Премиальная система онлайн-записи и управления для детейлинг-центров</p>
+          <div class="card-actions">
+            <a href="/auto-studio/" class="btn btn-primary">Сайт студии</a>
+            <a href="/auto-studio/admin" class="btn btn-secondary">Панель</a>
+          </div>
+        </div>
+
+        <div class="card">
+          <span class="card-badge">/detail-lab/</span>
+          <h2 class="card-title">Detailing PWA — Онлайн-запись и управление</h2>
+          <p class="card-desc">Премиальная система онлайн-записи и управления для детейлинг-центров</p>
+          <div class="card-actions">
+            <a href="/detail-lab/" class="btn btn-primary">Сайт студии</a>
+            <a href="/detail-lab/admin" class="btn btn-secondary">Панель</a>
+          </div>
+        </div>
+      </div>
+
+      <footer>
+        Собрано для публикации на Cloudflare Pages &bull; Всего сайтов: 2
+      </footer>
+    </div>
+  </body>
+</html>

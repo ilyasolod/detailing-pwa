@@ -1,0 +1,4 @@
+# SPA rewrite for detail-lab
+/detail-lab/*  /detail-lab/index.html  200
+# SPA rewrite for auto-studio
+/auto-studio/*  /auto-studio/index.html  200

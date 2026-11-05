@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:demo": "node scripts/build-client-demo.mjs",
+    "deploy:pages": "wrangler pages deploy dist-pages",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run"
