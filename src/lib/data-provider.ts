@@ -79,7 +79,11 @@ export async function getAvailableSlots(
 ): Promise<AvailableSlot[]> {
   if (isSheetsMode()) {
     const res = await fetchSheetsSlots(dateStr, serviceIds)
-    return res.slots
+    const slots = res.slots as AvailableSlot[] & { message?: string }
+    if (res.message) {
+      slots.message = res.message
+    }
+    return slots
   }
 
   // Режим demo

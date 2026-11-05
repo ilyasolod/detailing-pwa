@@ -4,6 +4,7 @@ import type { AvailableSlot, Booking, Service, CompanyPublicData, Company, Galle
 export interface SheetsStudioConfig {
   studioName: string
   whatsapp: string
+  ownerEmail?: string
   openTime: string
   closeTime: string
   slotStepMin: number
@@ -33,8 +34,9 @@ export interface CreateBookingParams {
 
 const REQUEST_TIMEOUT_MS = 15000 // 15 секунд таймаут
 
-// Кэш настроек студии в памяти сессии
+// Кэш настроек студии в памяти сессии (на 3 секунды, чтобы не дублировать одновременные вызовы, но мгновенно видеть правки)
 let memoryConfigCache: SheetsStudioConfig | null = null
+let memoryConfigCacheTime = 0
 
 /**
  * Вспомогательная функция fetch с таймаутом
@@ -68,11 +70,12 @@ export async function fetchSheetsConfig(forceRefresh = false): Promise<SheetsStu
     throw new Error('Ссылка на Google Таблицу (VITE_SCRIPT_URL) не указана в настройках')
   }
 
-  if (memoryConfigCache && !forceRefresh) {
+  const now = Date.now()
+  if (memoryConfigCache && !forceRefresh && (now - memoryConfigCacheTime < 3000)) {
     return memoryConfigCache
   }
 
-  const url = `${clientConfig.scriptUrl}?action=config&t=${Date.now()}`
+  const url = `${clientConfig.scriptUrl}?action=config&t=${now}`
 
   let attempt = 0
   let lastError: unknown
@@ -90,6 +93,7 @@ export async function fetchSheetsConfig(forceRefresh = false): Promise<SheetsStu
       }
 
       memoryConfigCache = data.data as SheetsStudioConfig
+      memoryConfigCacheTime = Date.now()
       return memoryConfigCache
     } catch (err: unknown) {
       lastError = err
@@ -110,6 +114,7 @@ export async function fetchSheetsConfig(forceRefresh = false): Promise<SheetsStu
  */
 export function invalidateSheetsConfigCache(): void {
   memoryConfigCache = null
+  memoryConfigCacheTime = 0
 }
 
 /**
@@ -119,7 +124,7 @@ export function invalidateSheetsConfigCache(): void {
 export async function fetchSheetsSlots(
   dateStr: string,
   serviceIds: string[]
-): Promise<{ slots: AvailableSlot[]; totalDurationMin: number; totalPrice: number }> {
+): Promise<{ slots: AvailableSlot[]; totalDurationMin: number; totalPrice: number; message?: string }> {
   if (!clientConfig.scriptUrl) {
     throw new Error('Ссылка на Google Таблицу не настроена')
   }
@@ -163,7 +168,7 @@ export async function fetchSheetsSlots(
         }
       })
 
-      return { slots, totalDurationMin, totalPrice }
+      return { slots, totalDurationMin, totalPrice, message: data.message || undefined }
     } catch (err: unknown) {
       lastError = err
       if (attempt < 2) {
@@ -283,7 +288,7 @@ export function adaptSheetsConfigToPublicData(
   cfg: SheetsStudioConfig,
   slug = 'detail-lab'
 ): CompanyPublicData {
-  const company: Company = {
+  const company: Company & { max_days_ahead?: number; email?: string } = {
     id: 'sheets-studio',
     slug,
     name: cfg.studioName || 'Detail Lab',
@@ -300,7 +305,9 @@ export function adaptSheetsConfigToPublicData(
       primary_color: '#E5A93C',
       accent_color: '#F59E0B',
     },
-  }
+    max_days_ahead: cfg.maxDaysAhead || 60,
+    email: cfg.ownerEmail || undefined,
+  } as any
 
   const services: Service[] = (cfg.services || []).map((s, idx) => ({
     id: s.id,

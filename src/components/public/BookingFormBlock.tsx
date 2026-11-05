@@ -67,9 +67,11 @@ export const BookingFormBlock: React.FC<BookingFormBlockProps> = ({
   onBookingCreated,
   brandColor = '#E5A93C',
 }) => {
-  const upcomingDays = getUpcomingDays(14)
+  const maxDays = (company as any).max_days_ahead || 14
+  const upcomingDays = getUpcomingDays(Math.min(Math.max(Number(maxDays) || 14, 1), 90))
   const [selectedDate, setSelectedDate] = useState<string>(upcomingDays[0]?.dateStr ?? '')
   const [slots, setSlots] = useState<AvailableSlot[]>([])
+  const [slotsCustomMessage, setSlotsCustomMessage] = useState<string | null>(null)
   const [selectedSlot, setSelectedSlot] = useState<AvailableSlot | null>(null)
   const [loadingSlots, setLoadingSlots] = useState<boolean>(false)
   const [slotsError, setSlotsError] = useState<string | null>(null)
@@ -124,6 +126,7 @@ export const BookingFormBlock: React.FC<BookingFormBlockProps> = ({
       .then((data) => {
         if (isCurrent) {
           setSlots(data)
+          setSlotsCustomMessage((data as any).message || null)
           setSlotsError(null)
           if (data.length > 0 && data[0]) {
             setSelectedSlot(data[0])
@@ -133,6 +136,7 @@ export const BookingFormBlock: React.FC<BookingFormBlockProps> = ({
       .catch((err) => {
         if (isCurrent) {
           setSlots([])
+          setSlotsCustomMessage(null)
           setSelectedSlot(null)
           setSlotsError(
             err instanceof Error
@@ -396,10 +400,10 @@ export const BookingFormBlock: React.FC<BookingFormBlockProps> = ({
               <div className="rounded-xl border border-white/10 bg-zinc-900/40 p-6 text-center">
                 <Clock size={28} className="mx-auto text-zinc-500 mb-2" />
                 <p className="text-sm font-semibold text-zinc-300">
-                  На этот день нет свободного окна на {formatDurationHuman(totalDuration)}
+                  {slotsCustomMessage || `На этот день нет свободного окна на ${formatDurationHuman(totalDuration)}`}
                 </p>
                 <p className="mt-1 text-xs text-zinc-400">
-                  Студия обслуживает 1 автомобиль одновременно для гарантии качества. Выберите другую дату.
+                  {slotsCustomMessage ? 'Пожалуйста, выберите другую дату в календаре.' : 'Все боксы студии заняты на выбранное время. Выберите другую дату.'}
                 </p>
               </div>
             ) : (

@@ -69,15 +69,25 @@ export const FooterBlock: React.FC<FooterBlockProps> = ({
             <p className="text-zinc-400 mb-4">
               Возникли вопросы по услугам или нестандартным работам? Напишите владельцу студии напрямую.
             </p>
-            <a
-              href={`https://wa.me/${company.whatsapp_number.replace(/\D/g, '')}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-white/10 hover:bg-white/15 px-4 py-2.5 font-semibold text-white transition-colors"
-            >
-              <WhatsappLogo size={18} className="text-emerald-400" />
-              <span>WhatsApp студии</span>
-            </a>
+            <div className="flex flex-col gap-2 items-start">
+              <a
+                href={`https://wa.me/${company.whatsapp_number.replace(/\D/g, '')}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-white/10 hover:bg-white/15 px-4 py-2.5 font-semibold text-white transition-colors"
+              >
+                <WhatsappLogo size={18} className="text-emerald-400" />
+                <span>WhatsApp студии</span>
+              </a>
+              {(company as any).email && (
+                <a
+                  href={`mailto:${(company as any).email}`}
+                  className="inline-flex items-center gap-2 text-xs text-zinc-400 hover:text-white transition-colors py-1"
+                >
+                  <span>✉️ {(company as any).email}</span>
+                </a>
+              )}
+            </div>
           </div>
         </div>
 
