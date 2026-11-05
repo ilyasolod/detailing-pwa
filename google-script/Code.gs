@@ -1,20 +1,22 @@
 /**
  * ============================================================================
- * GOOGLE APPS SCRIPT: БЭКЕНД ДЛЯ САЙТА ДЕТЕЙЛИНГА
+ * GOOGLE APPS SCRIPT: БЭКЕНД ДЛЯ САЙТА ДЕТЕЙЛИНГА (версия 2)
  * ============================================================================
- * Этот скрипт превращает вашу Google Таблицу в полноценную базу данных и сервер.
- * Он умеет:
- * 1. Отдавать сайту настройки студии и список услуг (action=config)
- * 2. Вычислять свободные слоты времени с учётом длительности и боксов (action=slots)
- * 3. Принимать заявку от клиента, защищать от двойных записей и слать email (action=createBooking)
+ * Что умеет скрипт:
+ * 1. Отдаёт сайту настройки студии и список услуг (action=config)
+ * 2. Считает свободные слоты с учётом длительности и числа боксов (action=slots)
+ * 3. Принимает заявку, защищает от двойных записей и шлёт email (action=createBooking)
  *
- * ВСЕ НАСТРОЙКИ МЕНЯЮТСЯ В ВАШЕЙ ТАБЛИЦЕ И ПРИМЕНЯЮТСЯ МГНОВЕННО:
- * - Время открытия / закрытия
- * - Шаг слота (30, 60 мин и т.д.)
- * - Число боксов (1, 2, 3... одновременных записей)
- * - Макс дней вперёд
- * - Номер WhatsApp и Email
- * - Блокировки дней и интервалов
+ * ЧТО ИЗМЕНЕНО В ВЕРСИИ 2:
+ * - Боксы считаются правильно: проверяется, сколько записей идут ОДНОВРЕМЕННО,
+ *   а не сколько записей просто «задевают» нужное окно времени.
+ * - Даты в листах «Записи» и «Блокировки» понимаются в разных написаниях
+ *   (2026-11-6, 06.11.2026, 6.11.26, 06/11/2026 — день идёт первым).
+ * - Защита от дублей работает 10 минут (раньше было 15 секунд).
+ * - Добавлена функция debugDay: помогает увидеть, что скрипт «видит» в таблице.
+ * - Даты в таблице и в письме владельцу пишутся по-европейски: 15.11.2026.
+ *   (Внутри, между сайтом и скриптом, дата по-прежнему идёт как 2026-11-15:
+ *   это технический формат, его менять нельзя, иначе сайт перестанет работать.)
  */
 
 // Имена листов (поиск нечувствителен к регистру и мелким опечаткам)
@@ -22,6 +24,10 @@ var SHEET_NAMES_SETTINGS = ['Настройки', 'Настройка', 'Setting
 var SHEET_NAMES_SERVICES = ['Услуги', 'Услуга', 'Services'];
 var SHEET_NAMES_BOOKINGS = ['Записи', 'Запись', 'Брони', 'Bookings'];
 var SHEET_NAMES_BLOCKS   = ['Блокировки', 'Блокировка', 'Выходные', 'График', 'Blocks'];
+
+// Параметры защиты
+var DUPLICATE_WINDOW_MIN = 10;   // В течение скольки минут повторная такая же заявка считается дублем
+var RATE_LIMIT_PER_HOUR = 4;     // Сколько заявок в час можно с одного телефона
 
 /**
  * Обработка GET-запросов (когда сайт читает настройки или свободные слоты)
@@ -99,13 +105,12 @@ function doPost(e) {
 // 1. ПОЛУЧЕНИЕ НАСТРОЕК И УСЛУГ (action=config)
 // ============================================================================
 function handleGetConfig() {
-  // Читаем напрямую из таблицы без кэша, чтобы любые изменения в таблице
-  // сразу же отображались на сайте при обновлении страницы!
+  // Читаем напрямую из таблицы, чтобы любые изменения сразу были видны на сайте
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var settings = resolveSettings(ss);
   var services = readActiveServices(ss);
 
-  var responseData = {
+  return jsonResponse({
     ok: true,
     data: {
       studioName: settings.studioName,
@@ -118,9 +123,7 @@ function handleGetConfig() {
       maxDaysAhead: settings.maxDaysAhead,
       services: services
     }
-  };
-
-  return jsonResponse(responseData);
+  });
 }
 
 // ============================================================================
@@ -152,25 +155,25 @@ function handleGetSlots(params) {
   }
 
   var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var tz = getTz(ss);
   var settings = resolveSettings(ss);
   var allServices = readAllServices(ss);
 
   // Считаем сумму и длительность СТРОГО ИЗ ТАБЛИЦЫ
   var totalDuration = 0;
   var totalPrice = 0;
-  var validServices = [];
+  var validServicesCount = 0;
 
   for (var i = 0; i < selectedServiceIds.length; i++) {
-    var id = selectedServiceIds[i];
-    var srv = allServices[id];
+    var srv = allServices[selectedServiceIds[i]];
     if (srv && srv.active) {
       totalDuration += srv.durationMin;
       totalPrice += srv.price;
-      validServices.push(srv);
+      validServicesCount++;
     }
   }
 
-  if (validServices.length === 0) {
+  if (validServicesCount === 0) {
     return jsonResponse({
       ok: false,
       error: 'VALIDATION',
@@ -181,7 +184,6 @@ function handleGetSlots(params) {
   // Проверяем дату: нельзя выбирать прошедшие дни и дни дальше лимита
   var maxDaysAhead = settings.maxDaysAhead;
   var now = new Date();
-  var tz = ss.getSpreadsheetTimeZone() || 'Asia/Almaty';
   var todayStr = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
   var maxDate = new Date(now.getTime() + maxDaysAhead * 24 * 60 * 60 * 1000);
   var maxDateStr = Utilities.formatDate(maxDate, tz, 'yyyy-MM-dd');
@@ -204,19 +206,15 @@ function handleGetSlots(params) {
     });
   }
 
-  // Расписание дня из настроек
-  var openTimeStr = settings.openTime;
-  var closeTimeStr = settings.closeTime;
   var stepMin = settings.slotStepMin;
   var boxesCount = settings.boxesCount;
-
-  var openMin = timeStringToMinutes(openTimeStr);
-  var closeMin = timeStringToMinutes(closeTimeStr);
+  var openMin = timeStringToMinutes(settings.openTime);
+  var closeMin = timeStringToMinutes(settings.closeTime);
 
   // Читаем блокировки на эту дату
   var blocks = readBlocksForDate(ss, dateStr, openMin, closeMin);
 
-  // Если весь день заблокирован (пустые часы начала/конца или причина)
+  // Если весь день заблокирован
   for (var b = 0; b < blocks.length; b++) {
     if (blocks[b].fullDay) {
       return jsonResponse({
@@ -269,17 +267,10 @@ function handleGetSlots(params) {
       continue;
     }
 
-    // 3. Считаем число пересекающихся активных записей в это время
-    var busyBoxes = 0;
-    for (var bk = 0; bk < bookings.length; bk++) {
-      var bkg = bookings[bk];
-      if (candidateStart < bkg.endMin && candidateEnd > bkg.startMin) {
-        busyBoxes++;
-      }
-    }
+    // 3. Сколько записей идут ОДНОВРЕМЕННО в самый загруженный момент этого окна?
+    var busyBoxes = maxConcurrent(bookings, candidateStart, candidateEnd);
 
-    // Если занято МЕНЬШЕ боксов, чем указано в настройках — слот свободен!
-    // (При числе боксов = 1: busyBoxes должен быть 0. При числе боксов = 2: допустим 1 занятый)
+    // Слот свободен, если в любой момент окна есть хотя бы один свободный бокс
     if (busyBoxes < boxesCount) {
       availableSlots.push(minutesToTimeString(candidateStart));
     }
@@ -342,11 +333,11 @@ function handleCreateBooking(payload) {
     return jsonResponse({ ok: false, error: 'VALIDATION', message: 'Выберите хотя бы одну услугу' });
   }
 
-  // 3. Ограничение частоты (Rate Limit): не больше 4 записей с одного телефона в час
+  // 3. Ограничение частоты: не больше RATE_LIMIT_PER_HOUR записей с одного телефона в час
   var cache = CacheService.getScriptCache();
   var rateLimitKey = 'rate_phone_' + clientPhone;
   var currentAttempts = parseInt(cache.get(rateLimitKey) || '0', 10);
-  if (currentAttempts >= 4) {
+  if (currentAttempts >= RATE_LIMIT_PER_HOUR) {
     return jsonResponse({
       ok: false,
       error: 'TOO_MANY_REQUESTS',
@@ -354,7 +345,7 @@ function handleCreateBooking(payload) {
     });
   }
 
-  // 4. Блокировка LockService для предотвращения одновременных записей
+  // 4. Блокировка LockService: пока обрабатывается одна запись, вторая ждёт
   var lock = LockService.getScriptLock();
   var hasLock = lock.tryLock(15000); // Ждём до 15 секунд
 
@@ -368,17 +359,17 @@ function handleCreateBooking(payload) {
 
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var tz = getTz(ss);
     var settings = resolveSettings(ss);
     var allServices = readAllServices(ss);
 
-    // Считаем услуги строго из базы
+    // Считаем услуги строго из таблицы
     var totalDuration = 0;
     var totalPrice = 0;
     var servicesList = [];
 
     for (var i = 0; i < serviceIds.length; i++) {
-      var sId = serviceIds[i];
-      var srv = allServices[sId];
+      var srv = allServices[serviceIds[i]];
       if (srv && srv.active) {
         totalDuration += srv.durationMin;
         totalPrice += srv.price;
@@ -425,37 +416,29 @@ function handleCreateBooking(payload) {
       }
     }
 
-    // 4.2. Защита от дублей при сетевых сбоях (Lost Response):
+    // 4.2. Защита от дублей при сетевых сбоях (потерянный ответ):
+    // если за последние DUPLICATE_WINDOW_MIN минут уже есть активная запись
+    // с тем же телефоном, датой и временем — возвращаем её, а не создаём новую.
     var existingData = bookingsSheet.getDataRange().getValues();
-    var fifteenSecondsAgoMs = Date.now() - 15 * 1000;
+    var windowMs = DUPLICATE_WINDOW_MIN * 60 * 1000;
 
     for (var ed = existingData.length - 1; ed >= 1; ed--) {
       var row = existingData[ed];
-      var rowCreatedAtRaw = row[1];
       var rowDate = normalizeDateValue(row[2], ss);
       var rowTime = normalizeTimeValue(row[3], ss);
       var rowPhone = normalizePhone(row[6] || '');
       var rowStatus = String(row[10] || '').trim().toLowerCase();
 
-      var isRowActive = (rowStatus === 'новая' || rowStatus === 'подтверждена' || rowStatus === '');
+      if (rowPhone === clientPhone && rowDate === dateStr && rowTime === timeStr && isActiveStatus(rowStatus)) {
+        var createdMs = parseCreatedAtMs(row[1], tz);
 
-      if (rowPhone === clientPhone && rowDate === dateStr && rowTime === timeStr && isRowActive) {
-        var rowCreatedTimeMs = 0;
-        if (rowCreatedAtRaw instanceof Date) {
-          rowCreatedTimeMs = rowCreatedAtRaw.getTime();
-        } else {
-          var str = String(rowCreatedAtRaw || '').trim().replace(/^'/, '');
-          var parsed = new Date(str.replace(' ', 'T') + '+05:00');
-          rowCreatedTimeMs = isNaN(parsed.getTime()) ? 0 : parsed.getTime();
-        }
-
-        // Если это повторный клик или сбой сети прямо во время отправки (до 15 секунд) - возвращаем созданную бронь
-        if (rowCreatedTimeMs >= fifteenSecondsAgoMs) {
+        if (createdMs > 0 && (Date.now() - createdMs) <= windowMs) {
           return jsonResponse({
             ok: true,
             data: {
               bookingId: String(row[0]).replace(/^'/, ''),
               date: rowDate,
+              dateDisplay: isoToDisplayDate(rowDate),
               time: rowTime,
               endTime: normalizeTimeValue(row[4], ss),
               totalPrice: parseFloat(row[9]) || totalPrice,
@@ -468,7 +451,6 @@ function handleCreateBooking(payload) {
           });
         }
 
-        // Если же прошло больше 15 секунд — отклоняем повторную запись
         return jsonResponse({
           ok: false,
           error: 'SLOT_TAKEN',
@@ -477,17 +459,10 @@ function handleCreateBooking(payload) {
       }
     }
 
-    // 4.3. ПРОВЕРКА ПОД ЗАМКОМ: сколько боксов занято в этот интервал времени?
+    // 4.3. ПРОВЕРКА ПОД ЗАМКОМ: сколько записей идут одновременно в самый загруженный момент?
     var currentBookings = readActiveBookingsForDate(ss, dateStr);
-    var busyBoxes = 0;
-    for (var cb = 0; cb < currentBookings.length; cb++) {
-      var bkg = currentBookings[cb];
-      if (startMin < bkg.endMin && endMin > bkg.startMin) {
-        busyBoxes++;
-      }
-    }
+    var busyBoxes = maxConcurrent(currentBookings, startMin, endMin);
 
-    // ЕСЛИ ВСЕ БОКСЫ УЖЕ ЗАНЯТЫ — СТРОГО ОТКЛОНЯЕМ ЗАПИСЬ!
     if (busyBoxes >= boxesCount) {
       return jsonResponse({
         ok: false,
@@ -498,16 +473,19 @@ function handleCreateBooking(payload) {
 
     // Генерируем номер заявки (DT-1001, DT-1002...)
     var bookingNumber = getNextBookingNumber();
-    var tz = ss.getSpreadsheetTimeZone() || 'Asia/Almaty';
-    var nowTimestamp = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss');
+    var nowTimestamp = Utilities.formatDate(new Date(), tz, 'dd.MM.yyyy HH:mm:ss');
     var carFull = (carMake + ' ' + carModel).trim() || 'Не указан';
     var servicesText = servicesList.join(', ');
 
-    // Записываем новую строку в лист «Записи»
-    bookingsSheet.appendRow([
+    // Записываем новую строку в лист «Записи».
+    // Сначала колонкам A–E (номер, создано, дата, время, конец) ставим формат
+    // «Обычный текст», чтобы Google Таблица не переделала 15.11.2026 в свою дату.
+    var newRowIndex = bookingsSheet.getLastRow() + 1;
+    bookingsSheet.getRange(newRowIndex, 1, 1, 5).setNumberFormat('@');
+    bookingsSheet.getRange(newRowIndex, 1, 1, 12).setValues([[
       bookingNumber,
       nowTimestamp,
-      dateStr,
+      isoToDisplayDate(dateStr),
       timeStr,
       endTimeStr,
       clientName,
@@ -517,23 +495,23 @@ function handleCreateBooking(payload) {
       totalPrice,
       'Новая',
       comment
-    ]);
+    ]]);
 
     // Обновляем счётчик попыток для телефона в кэше
     cache.put(rateLimitKey, String(currentAttempts + 1), 3600); // 1 час
 
-    // 5. Отправка email владельцу студии
+    // 5. Отправка email владельцу студии (если письмо не ушло — запись всё равно сохранена)
     var ownerEmail = settings.ownerEmail;
     var studioName = settings.studioName;
 
     if (ownerEmail && ownerEmail.indexOf('@') > 0) {
       try {
-        var emailSubject = '🔥 Новая заявка на детейлинг: ' + bookingNumber + ' (' + clientName + ')';
+        var emailSubject = 'Новая заявка на детейлинг: ' + bookingNumber + ' (' + clientName + ')';
         var emailBody =
           'Здравствуйте!\n\n' +
           'На вашем сайте «' + studioName + '» оформлена новая заявка:\n\n' +
           '• Номер брони: ' + bookingNumber + '\n' +
-          '• Дата: ' + dateStr + '\n' +
+          '• Дата: ' + isoToDisplayDate(dateStr) + '\n' +
           '• Время: с ' + timeStr + ' до ' + endTimeStr + '\n' +
           '• Клиент: ' + clientName + '\n' +
           '• Телефон: +' + clientPhone + '\n' +
@@ -560,6 +538,7 @@ function handleCreateBooking(payload) {
       data: {
         bookingId: bookingNumber,
         date: dateStr,
+        dateDisplay: isoToDisplayDate(dateStr),
         time: timeStr,
         endTime: endTimeStr,
         totalPrice: totalPrice,
@@ -577,8 +556,89 @@ function handleCreateBooking(payload) {
 }
 
 // ============================================================================
+// ПОДСЧЁТ ЗАНЯТЫХ БОКСОВ
+// ============================================================================
+
+/**
+ * Возвращает, сколько записей идут ОДНОВРЕМЕННО в самый загруженный момент
+ * окна [startMin, endMin).
+ *
+ * Пример: боксов 2. Есть записи 10:00–11:00 и 11:00–12:00. Новая запись
+ * 10:00–12:00 заденет обе, но они идут не одновременно, значит одновременно
+ * занят только 1 бокс и новая запись допустима.
+ *
+ * Число одновременных записей меняется только в моменты начала записей,
+ * поэтому проверяем начало окна и начала записей внутри окна.
+ */
+function maxConcurrent(bookings, startMin, endMin) {
+  var points = [startMin];
+  for (var i = 0; i < bookings.length; i++) {
+    var s = bookings[i].startMin;
+    if (s > startMin && s < endMin) {
+      points.push(s);
+    }
+  }
+
+  var maxCount = 0;
+  for (var p = 0; p < points.length; p++) {
+    var point = points[p];
+    var count = 0;
+    for (var j = 0; j < bookings.length; j++) {
+      if (bookings[j].startMin <= point && bookings[j].endMin > point) {
+        count++;
+      }
+    }
+    if (count > maxCount) {
+      maxCount = count;
+    }
+  }
+  return maxCount;
+}
+
+// ============================================================================
 // ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
 // ============================================================================
+
+/**
+ * Часовой пояс таблицы (если не задан — Алматы)
+ */
+function getTz(ss) {
+  var tz = '';
+  try {
+    tz = ss && typeof ss.getSpreadsheetTimeZone === 'function' ? ss.getSpreadsheetTimeZone() : '';
+  } catch (e) {
+    tz = '';
+  }
+  return tz || 'Asia/Almaty';
+}
+
+/**
+ * Запись считается активной (занимает бокс), если статус «Новая», «Подтверждена» или пустой
+ */
+function isActiveStatus(statusLower) {
+  return statusLower === 'новая' || statusLower === 'подтверждена' || statusLower === '';
+}
+
+/**
+ * Время создания записи (колонка «Создано») в миллисекундах
+ */
+function parseCreatedAtMs(raw, tz) {
+  if (raw instanceof Date) {
+    return raw.getTime();
+  }
+  var str = String(raw || '').trim().replace(/^'/, '');
+  if (!str) return 0;
+  // Новые записи: 15.11.2026 14:30:00, старые: 2026-11-15 14:30:00
+  var formats = ['dd.MM.yyyy HH:mm:ss', 'yyyy-MM-dd HH:mm:ss'];
+  for (var f = 0; f < formats.length; f++) {
+    try {
+      return Utilities.parseDate(str, tz, formats[f]).getTime();
+    } catch (e) {
+      // пробуем следующий формат
+    }
+  }
+  return 0;
+}
 
 /**
  * Нормализует название ключа: нижний регистр, замена ё на е, пробелы и знаки в "_"
@@ -605,11 +665,11 @@ function getSheetByFuzzyName(ss, possibleNames) {
       }
     }
   }
-  for (var i = 0; i < sheets.length; i++) {
-    var name = sheets[i].getName().trim().toLowerCase();
-    for (var j = 0; j < possibleNames.length; j++) {
-      if (name.indexOf(possibleNames[j].toLowerCase()) !== -1) {
-        return sheets[i];
+  for (var k = 0; k < sheets.length; k++) {
+    var name2 = sheets[k].getName().trim().toLowerCase();
+    for (var m = 0; m < possibleNames.length; m++) {
+      if (name2.indexOf(possibleNames[m].toLowerCase()) !== -1) {
+        return sheets[k];
       }
     }
   }
@@ -632,7 +692,7 @@ function resolveSettings(ss) {
       var rawVal = data[i][1];
       var val = '';
       if (rawVal instanceof Date) {
-        val = Utilities.formatDate(rawVal, ss.getSpreadsheetTimeZone() || 'Asia/Almaty', 'HH:mm');
+        val = Utilities.formatDate(rawVal, getTz(ss), 'HH:mm');
       } else {
         val = String(rawVal === null || rawVal === undefined ? '' : rawVal).trim();
       }
@@ -641,10 +701,10 @@ function resolveSettings(ss) {
   }
 
   function getByMatch(patterns, def) {
-    for (var k in norm) {
+    for (var key in norm) {
       for (var p = 0; p < patterns.length; p++) {
-        if (k.indexOf(patterns[p]) !== -1) {
-          var v = norm[k];
+        if (key.indexOf(patterns[p]) !== -1) {
+          var v = norm[key];
           if (v !== undefined && v !== null && String(v).trim() !== '') {
             return String(v).trim();
           }
@@ -662,8 +722,8 @@ function resolveSettings(ss) {
     studioName: getByMatch(['назван', 'студи', 'name'], 'Детейлинг Центр'),
     whatsapp: String(getByMatch(['whatsapp', 'ватсап', 'телефон', 'phone'], '')).replace(/\D/g, ''),
     ownerEmail: getByMatch(['email', 'почт', 'mail'], ''),
-    openTime: getByMatch(['открыт', 'open'], '09:00'),
-    closeTime: getByMatch(['закрыт', 'close'], '20:00'),
+    openTime: normalizeTimeValue(getByMatch(['открыт', 'open'], '09:00'), ss) || '09:00',
+    closeTime: normalizeTimeValue(getByMatch(['закрыт', 'close'], '20:00'), ss) || '20:00',
     slotStepMin: (stepParsed > 0 && stepParsed <= 240) ? stepParsed : 30,
     boxesCount: (boxesParsed > 0 && boxesParsed <= 20) ? boxesParsed : 1,
     maxDaysAhead: (maxDaysParsed > 0 && maxDaysParsed <= 180) ? maxDaysParsed : 60
@@ -729,18 +789,22 @@ function readActiveBookingsForDate(ss, targetDateStr) {
     var rowDate = normalizeDateValue(data[i][2], ss);
     var status = String(data[i][10] || '').trim().toLowerCase();
 
-    // Запись активна, если статус «Новая», «Подтверждена» или пустой
-    var isActiveStatus = (status === 'новая' || status === 'подтверждена' || status === '');
-
-    if (rowDate === targetDateStr && isActiveStatus) {
+    if (rowDate === targetDateStr && isActiveStatus(status)) {
       var startTime = normalizeTimeValue(data[i][3], ss);
       var endTime = normalizeTimeValue(data[i][4], ss);
 
-      if (isValidTimeString(startTime) && isValidTimeString(endTime)) {
+      if (isValidTimeString(startTime)) {
+        var sMin = timeStringToMinutes(startTime);
+        var eMin = isValidTimeString(endTime) ? timeStringToMinutes(endTime) : sMin + 60;
+        // Защита: если конец пустой или раньше начала, считаем запись часовой,
+        // чтобы бокс не остался «свободным» по ошибке
+        if (eMin <= sMin) {
+          eMin = sMin + 60;
+        }
         bookings.push({
           bookingId: String(data[i][0]),
-          startMin: timeStringToMinutes(startTime),
-          endMin: timeStringToMinutes(endTime)
+          startMin: sMin,
+          endMin: eMin
         });
       }
     }
@@ -767,7 +831,7 @@ function readBlocksForDate(ss, targetDateStr, openMin, closeMin) {
       var bEnd = normalizeTimeValue(data[i][2], ss);
       var reason = String(data[i][3] || '').trim();
 
-      // Если часы не указаны (или прочерк) — заблокирован весь день
+      // Если часы не указаны — заблокирован весь день
       if (!bStart && !bEnd) {
         blocks.push({ fullDay: true, reason: reason || 'Выходной' });
       } else if (bStart && !bEnd) {
@@ -814,9 +878,23 @@ function timeStringToMinutes(str) {
 function minutesToTimeString(minutes) {
   var h = Math.floor(minutes / 60);
   var m = minutes % 60;
-  var hh = (h < 10 ? '0' : '') + h;
-  var mm = (m < 10 ? '0' : '') + m;
-  return hh + ':' + mm;
+  return pad2(h) + ':' + pad2(m);
+}
+
+/**
+ * Добавляет ведущий ноль: 6 -> "06"
+ */
+function pad2(n) {
+  var s = String(n);
+  return s.length < 2 ? '0' + s : s;
+}
+
+/**
+ * Переводит техническую дату 2026-11-15 в европейский вид 15.11.2026
+ */
+function isoToDisplayDate(iso) {
+  var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? m[3] + '.' + m[2] + '.' + m[1] : String(iso || '');
 }
 
 /**
@@ -841,76 +919,57 @@ function normalizePhone(str) {
 }
 
 /**
- * Универсальное извлечение даты в формате YYYY-MM-DD
- * Корректно работает, если в ячейке:
- * 1) Date-объект JavaScript (когда Google Sheets автоматически распознал дату)
- * 2) Строка "YYYY-MM-DD" (с апострофом или без)
- * 3) Строка "DD.MM.YYYY" (русский формат даты при ручном вводе)
- * 4) Строка "MM/DD/YYYY" (американский формат)
+ * Универсальное извлечение даты в формате YYYY-MM-DD.
+ * Понимает:
+ * 1) Date-объект (когда Google Таблица сама распознала дату)
+ * 2) 2026-11-06, 2026-11-6, 2026/11/6, 2026.11.06 (с временем или без)
+ * 3) 06.11.2026, 6.11.2026, 06.11.26, 06/11/2026, 06-11-2026 (день идёт первым)
  */
 function normalizeDateValue(val, ss) {
   if (!val && val !== 0) return '';
   if (val instanceof Date) {
     try {
-      var tz = (ss && typeof ss.getSpreadsheetTimeZone === 'function')
-        ? ss.getSpreadsheetTimeZone()
-        : 'Asia/Almaty';
-      return Utilities.formatDate(val, tz, 'yyyy-MM-dd');
+      return Utilities.formatDate(val, getTz(ss), 'yyyy-MM-dd');
     } catch (e) {
-      var y = val.getFullYear();
-      var m = val.getMonth() + 1;
-      var d = val.getDate();
-      return y + '-' + (m < 10 ? '0' + m : m) + '-' + (d < 10 ? '0' + d : d);
+      return val.getFullYear() + '-' + pad2(val.getMonth() + 1) + '-' + pad2(val.getDate());
     }
   }
+
   var str = String(val).trim().replace(/^'/, '');
-  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
-    return str;
+
+  var iso = str.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})(?:[ T].*)?$/);
+  if (iso) {
+    return iso[1] + '-' + pad2(iso[2]) + '-' + pad2(iso[3]);
   }
-  var ruMatch = str.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
-  if (ruMatch) {
-    var d = ruMatch[1].length === 1 ? '0' + ruMatch[1] : ruMatch[1];
-    var m = ruMatch[2].length === 1 ? '0' + ruMatch[2] : ruMatch[2];
-    var y = ruMatch[3];
-    return y + '-' + m + '-' + d;
+
+  var dmy = str.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2}|\d{4})(?:[ T].*)?$/);
+  if (dmy) {
+    var year = dmy[3].length === 2 ? '20' + dmy[3] : dmy[3];
+    return year + '-' + pad2(dmy[2]) + '-' + pad2(dmy[1]);
   }
-  var usMatch = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (usMatch) {
-    var um = usMatch[1].length === 1 ? '0' + usMatch[1] : usMatch[1];
-    var ud = usMatch[2].length === 1 ? '0' + usMatch[2] : usMatch[2];
-    var uy = usMatch[3];
-    return uy + '-' + um + '-' + ud;
-  }
+
   return str;
 }
 
 /**
- * Универсальное извлечение времени в формате HH:mm
- * Корректно работает, если в ячейке:
- * 1) Date-объект JavaScript (когда Google Sheets автоматически распознал время)
- * 2) Строка "HH:mm" (с апострофом или без)
- * 3) Строка "HH:mm:ss"
+ * Универсальное извлечение времени в формате HH:mm.
+ * Понимает:
+ * 1) Date-объект (когда Google Таблица сама распознала время)
+ * 2) "9:30", "09:30", "09:30:00" (с апострофом или без)
  */
 function normalizeTimeValue(val, ss) {
   if (!val && val !== 0) return '';
   if (val instanceof Date) {
     try {
-      var tz = (ss && typeof ss.getSpreadsheetTimeZone === 'function')
-        ? ss.getSpreadsheetTimeZone()
-        : 'Asia/Almaty';
-      return Utilities.formatDate(val, tz, 'HH:mm');
+      return Utilities.formatDate(val, getTz(ss), 'HH:mm');
     } catch (e) {
-      var h = val.getHours();
-      var min = val.getMinutes();
-      return (h < 10 ? '0' + h : h) + ':' + (min < 10 ? '0' + min : min);
+      return pad2(val.getHours()) + ':' + pad2(val.getMinutes());
     }
   }
   var str = String(val).trim().replace(/^'/, '');
   var match = str.match(/^([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/);
   if (match) {
-    var hh = match[1].length === 1 ? '0' + match[1] : match[1];
-    var mm = match[2];
-    return hh + ':' + mm;
+    return pad2(match[1]) + ':' + match[2];
   }
   return '';
 }
@@ -932,4 +991,50 @@ function jsonResponse(obj) {
 function textToOutput(text) {
   return ContentService.createTextOutput(text)
     .setMimeType(ContentService.MimeType.JSON);
+}
+
+// ============================================================================
+// ДИАГНОСТИКА (запускается вручную из редактора, на сайт не влияет)
+// ============================================================================
+
+/**
+ * Показывает, что скрипт «видит» в таблице на выбранную дату:
+ * настройки, блокировки и записи, которые занимают боксы.
+ *
+ * Как запустить: в редакторе Apps Script выберите сверху функцию debugDay,
+ * нажмите «Выполнить», затем откройте «Журнал выполнения» внизу.
+ * Дату поменяйте в строке DEBUG_DATE ниже.
+ */
+function debugDay() {
+  var DEBUG_DATE = '2026-11-06'; // <-- поменяйте на нужную дату (ГГГГ-ММ-ДД)
+
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var settings = resolveSettings(ss);
+  var openMin = timeStringToMinutes(settings.openTime);
+  var closeMin = timeStringToMinutes(settings.closeTime);
+
+  Logger.log('Часовой пояс таблицы: ' + getTz(ss));
+  Logger.log('Настройки: боксов=' + settings.boxesCount + ', работа ' + settings.openTime + '–' + settings.closeTime +
+             ', шаг=' + settings.slotStepMin + ' мин, дней вперёд=' + settings.maxDaysAhead);
+
+  var blocks = readBlocksForDate(ss, DEBUG_DATE, openMin, closeMin);
+  if (blocks.length === 0) {
+    Logger.log('Блокировки на ' + DEBUG_DATE + ': нет');
+  }
+  for (var b = 0; b < blocks.length; b++) {
+    Logger.log('Блокировка: ' + (blocks[b].fullDay ? 'весь день' :
+      minutesToTimeString(blocks[b].startMin) + '–' + minutesToTimeString(blocks[b].endMin)) +
+      ' (' + (blocks[b].reason || 'без причины') + ')');
+  }
+
+  var bookings = readActiveBookingsForDate(ss, DEBUG_DATE);
+  if (bookings.length === 0) {
+    Logger.log('Активных записей на ' + DEBUG_DATE + ': нет');
+  }
+  for (var i = 0; i < bookings.length; i++) {
+    Logger.log('Запись ' + bookings[i].bookingId + ': ' +
+      minutesToTimeString(bookings[i].startMin) + '–' + minutesToTimeString(bookings[i].endMin));
+  }
+
+  Logger.log('Больше всего записей одновременно в течение дня: ' + maxConcurrent(bookings, openMin, closeMin));
 }
