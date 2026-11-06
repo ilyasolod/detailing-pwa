@@ -148,6 +148,11 @@ function commandNew(rawSlug) {
       themePreset: 'dark_studio'
     },
     logoUrl: '',
+    logoStyle: 'plain',
+    heroPhoto: '',
+    mapUrl: '',
+    gisUrl: '',
+    facts: [],
     schedule: {
       openTime: '09:00',
       closeTime: '20:00',

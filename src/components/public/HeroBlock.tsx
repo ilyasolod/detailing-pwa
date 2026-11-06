@@ -1,123 +1,163 @@
 import React from 'react'
 import type { Company } from '../../types/database'
-import { CalendarCheck, ShieldCheck, Clock, MapPin } from '@phosphor-icons/react'
+import { CalendarCheck, ArrowDownRight, MapPin } from '@phosphor-icons/react'
 
 interface HeroBlockProps {
   company: Company
-  onScrollToServices: () => void
+  onScrollToServices?: () => void
   onScrollToBooking: () => void
+  onScrollToPortfolio?: () => void
 }
 
 export const HeroBlock: React.FC<HeroBlockProps> = ({
   company,
   onScrollToServices,
   onScrollToBooking,
+  onScrollToPortfolio,
 }) => {
-  const brandColor = company.design_settings.primary_color || 'var(--brand-primary, #E5A93C)'
+  const brandColor = company.design_settings.primary_color || 'var(--accent, #E5A93C)'
   const heroImage =
     company.design_settings.hero_image ||
     'https://images.unsplash.com/photo-1618843479313-40f8afb4b4d8?auto=format&fit=crop&w=1600&q=85'
 
+  const logoStyle = company.logo_style || (company.design_settings as any)?.logo_style || 'plain'
+  const facts = (company.facts || (company.design_settings as any)?.facts || []).slice(0, 3)
+
+  const handleScrollToPortfolio = () => {
+    if (onScrollToPortfolio) {
+      onScrollToPortfolio()
+    } else {
+      document.getElementById('portfolio-section')?.scrollIntoView({ behavior: 'smooth' })
+    }
+  }
+
   return (
-    <header className="relative w-full overflow-hidden border-b border-white/10 bg-[#08080A]">
-      {/* Background Hero Image with atmospheric gradient overlay */}
+    <section className="relative w-full overflow-hidden border-b border-white/[0.08] bg-[#0C0D0E]">
+      {/* Background Hero Image with flat solid dark overlay (No blur orbs/glows) */}
       <div className="absolute inset-0 z-0">
         <img
           src={heroImage}
           alt={company.name}
-          className="h-full w-full object-cover object-center brightness-[0.45] filter transition-transform duration-700 hover:scale-105"
+          className="h-full w-full object-cover object-center brightness-[0.35] filter"
           loading="eager"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#08080A] via-[#08080A]/60 to-black/30" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.08),transparent_70%)]" />
+        {/* Solid gradient transition into base background */}
+        <div className="absolute inset-0 bg-gradient-to-b from-[#0C0D0E]/60 via-[#0C0D0E]/85 to-[#0C0D0E]" />
       </div>
 
-      {/* Content Container */}
-      <div className="relative z-10 mx-auto flex max-w-4xl flex-col px-4 pt-10 pb-16 sm:px-6 sm:pt-16 sm:pb-20">
-        {/* Top Studio Brand Bar */}
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            {company.logo_url ? (
-              <img
-                src={company.logo_url}
-                alt={company.name}
-                className="h-12 w-12 rounded-xl object-cover ring-2 ring-white/15 shadow-lg"
-              />
-            ) : (
-              <div
-                className="flex h-12 w-12 items-center justify-center rounded-xl font-bold text-black shadow-lg"
-                style={{ backgroundColor: brandColor }}
-              >
-                {company.name.slice(0, 2).toUpperCase()}
-              </div>
-            )}
-            <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-400">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                Онлайн-запись активна
-              </span>
-              <h2 className="text-sm font-semibold tracking-wide text-zinc-300 uppercase">
-                {company.name}
-              </h2>
-            </div>
+      {/* Main Content Container */}
+      <div className="relative z-10 mx-auto flex max-w-4xl flex-col px-4 pt-8 pb-12 sm:px-6 sm:pt-14 sm:pb-20">
+        
+        {/* Top brand mono tag / address info */}
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-400">
+          <div className="inline-flex items-center gap-2 font-mono-tag uppercase text-[11px] tracking-wider text-zinc-400">
+            <span className="h-2 w-2 rounded-full bg-emerald-400" />
+            <span>Онлайн-запись 24/7</span>
           </div>
 
           {company.address && (
-            <div className="hidden sm:flex items-center gap-1.5 text-xs text-zinc-400 bg-white/5 border border-white/10 px-3 py-1.5 rounded-full">
+            <div className="inline-flex items-center gap-1.5 text-zinc-400">
               <MapPin size={14} className="text-zinc-400" />
-              <span>{company.address}</span>
+              <span className="line-clamp-1">{company.address}</span>
             </div>
           )}
         </div>
 
-        {/* Main Title & Tagline */}
-        <div className="mt-12 sm:mt-16 max-w-2xl">
-          <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-5xl sm:leading-tight">
-            Премиальный уход и защита вашего автомобиля
-          </h1>
-          <p className="mt-4 text-base text-zinc-300 sm:text-lg sm:leading-relaxed">
-            {company.description ||
-              'Восстановительная полировка, керамические составы 9H, детейлинг-мойка и бронирование полиуретановой плёнкой.'}
-          </p>
+        {/* Brand identity: Large Logo + Studio Name */}
+        <div className="mt-8 sm:mt-10 flex flex-col items-start gap-5">
+          {company.logo_url ? (
+            <div
+              className={`flex h-20 w-20 sm:h-24 sm:w-24 flex-shrink-0 items-center justify-center rounded-xl ${
+                logoStyle === 'plate'
+                  ? 'bg-white p-2.5 shadow-md'
+                  : 'border border-white/10 bg-white/[0.04]'
+              }`}
+            >
+              <img
+                src={company.logo_url}
+                alt={company.name}
+                className={`h-full w-full object-contain ${
+                  logoStyle === 'invert' ? 'filter invert' : ''
+                }`}
+                loading="eager"
+              />
+            </div>
+          ) : (
+            <div
+              className="flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] font-mono-tag text-2xl font-black text-white shadow-sm"
+            >
+              {company.name.slice(0, 2).toUpperCase()}
+            </div>
+          )}
+
+          {/* Studio Name in confident clamp typography */}
+          <div className="max-w-3xl">
+            <h1
+              className="font-black tracking-tight text-white leading-[1.08] [text-wrap:balance]"
+              style={{
+                fontSize: 'clamp(32px, 7vw, 56px)',
+                letterSpacing: '-0.03em',
+              }}
+            >
+              {company.name}
+            </h1>
+
+            {company.description && (
+              <p className="mt-3 text-base sm:text-lg text-zinc-300 max-w-2xl leading-relaxed">
+                {company.description}
+              </p>
+            )}
+          </div>
         </div>
 
-        {/* Trust Badges */}
-        <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 max-w-xl">
-          <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 p-3 backdrop-blur-md">
-            <ShieldCheck size={20} style={{ color: brandColor }} />
-            <span className="text-xs font-medium text-zinc-200">Гарантия на покрытие</span>
+        {/* Optional Studio Facts (Strictly rendered ONLY if configured) */}
+        {facts.length > 0 && (
+          <div className="mt-8 grid grid-cols-2 sm:grid-cols-3 gap-3 max-w-xl">
+            {facts.map((fact: any, idx: number) => (
+              <div
+                key={idx}
+                className="rounded-lg border border-white/[0.08] bg-white/[0.03] p-3 text-left"
+              >
+                <div className="font-mono-tag text-sm font-bold text-white">
+                  {fact.value}
+                </div>
+                <div className="mt-0.5 text-xs text-zinc-400">
+                  {fact.label}
+                </div>
+              </div>
+            ))}
           </div>
-          <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 p-3 backdrop-blur-md">
-            <Clock size={20} style={{ color: brandColor }} />
-            <span className="text-xs font-medium text-zinc-200">Строго по графику</span>
-          </div>
-          <div className="col-span-2 sm:col-span-1 flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 p-3 backdrop-blur-md">
-            <CalendarCheck size={20} style={{ color: brandColor }} />
-            <span className="text-xs font-medium text-zinc-200">Запись за 2 минуты</span>
-          </div>
-        </div>
+        )}
 
-        {/* Actions — strictly guided booking funnel */}
-        <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-          <button
-            type="button"
-            onClick={onScrollToServices}
-            className="group flex min-h-[52px] items-center justify-center gap-2 rounded-xl px-7 font-bold text-black shadow-xl transition-all duration-200 hover:brightness-110 active:scale-[0.98] cursor-pointer"
-            style={{ backgroundColor: brandColor }}
-          >
-            <CalendarCheck size={20} weight="bold" />
-            <span>Выбрать услуги и записаться</span>
-          </button>
-
+        {/* CTA Actions */}
+        <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 pt-2">
           <button
             type="button"
             onClick={onScrollToBooking}
-            className="flex min-h-[52px] items-center justify-center rounded-xl border border-white/15 bg-white/5 px-6 font-semibold text-zinc-200 backdrop-blur-sm transition-all duration-200 hover:bg-white/10 active:scale-[0.98] cursor-pointer"
+            className="flex min-h-[50px] items-center justify-center gap-2 rounded-xl px-7 text-sm sm:text-base font-bold shadow-md transition-all hover:brightness-110 active:scale-[0.98] cursor-pointer"
+            style={{
+              backgroundColor: brandColor,
+              color: 'var(--accent-text, #0C0D0E)',
+            }}
           >
-            Свободные даты
+            <CalendarCheck size={18} weight="bold" />
+            <span>Записаться онлайн</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onScrollToServices || handleScrollToPortfolio}
+            className="flex min-h-[50px] items-center justify-center gap-1.5 px-4 text-sm font-semibold text-zinc-300 hover:text-white transition-colors cursor-pointer group"
+          >
+            <span>Смотреть работы и цены</span>
+            <ArrowDownRight
+              size={16}
+              className="transition-transform group-hover:translate-x-0.5 group-hover:translate-y-0.5"
+            />
           </button>
         </div>
+
       </div>
-    </header>
+    </section>
   )
 }

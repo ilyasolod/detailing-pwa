@@ -3,6 +3,7 @@ import { useParams } from 'react-router'
 import type { CompanyPublicData, Booking } from '../types/database'
 import { getStudioData, invalidateStudioCache } from '../lib/data-provider'
 import { getCompanyCssVariables } from '../lib/theme'
+import { PublicHeader } from '../components/public/PublicHeader'
 import { HeroBlock } from '../components/public/HeroBlock'
 import { PortfolioBlock } from '../components/public/PortfolioBlock'
 import { ServicesBlock } from '../components/public/ServicesBlock'
@@ -93,9 +94,9 @@ export const PublicCompanyPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#08080A] text-white">
-        <SpinnerGap size={36} className="animate-spin text-amber-400 mb-3" />
-        <p className="text-sm text-zinc-400">Загрузка детейлинг-центра...</p>
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#0C0D0E] text-white">
+        <SpinnerGap size={36} className="animate-spin text-zinc-400 mb-3" />
+        <p className="font-mono-tag text-xs text-zinc-400">Загрузка данных студии...</p>
       </div>
     )
   }
@@ -103,17 +104,17 @@ export const PublicCompanyPage: React.FC = () => {
   if (error || !data) {
     const isNetworkOrServerError = !isNotFound && Boolean(error)
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#08080A] p-6 text-center text-white">
-        <div className="rounded-3xl border border-white/10 bg-zinc-900/80 p-8 max-w-md w-full shadow-2xl">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#0C0D0E] p-6 text-center text-white">
+        <div className="rounded-2xl border border-white/[0.12] bg-[#141619] p-8 max-w-md w-full shadow-2xl">
           {isNetworkOrServerError ? (
-            <WifiSlash size={44} className="mx-auto text-amber-400 mb-4" />
+            <WifiSlash size={40} className="mx-auto text-amber-400 mb-4" />
           ) : (
-            <WarningCircle size={44} className="mx-auto text-amber-400 mb-4" />
+            <WarningCircle size={40} className="mx-auto text-zinc-400 mb-4" />
           )}
           <h2 className="text-xl font-bold">
-            {isNetworkOrServerError ? 'Ошибка подключения к серверу' : 'Студия не найдена'}
+            {isNetworkOrServerError ? 'Ошибка подключения' : 'Студия не найдена'}
           </h2>
-          <p className="mt-2 text-sm text-zinc-400">
+          <p className="mt-2 text-xs text-zinc-400 leading-relaxed">
             {error || 'Детейлинг-центр не зарегистрирован в системе или ссылка некорректна.'}
           </p>
 
@@ -121,10 +122,10 @@ export const PublicCompanyPage: React.FC = () => {
             <button
               type="button"
               onClick={handleRetry}
-              className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-bold px-5 py-2.5 text-sm transition-colors cursor-pointer w-full shadow-lg"
+              className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-white hover:bg-zinc-200 text-black font-bold px-5 py-2.5 text-xs transition-colors cursor-pointer w-full shadow-md"
             >
-              <ArrowCounterClockwise size={18} weight="bold" />
-              Повторить попытку
+              <ArrowCounterClockwise size={16} weight="bold" />
+              <span>Повторить попытку</span>
             </button>
           )}
         </div>
@@ -134,13 +135,20 @@ export const PublicCompanyPage: React.FC = () => {
 
   const { company, services, gallery_photos, weekly_schedule } = data
   const cssVariables = getCompanyCssVariables(company.design_settings)
-  const brandColor = company.design_settings.primary_color || 'var(--brand-primary, #E5A93C)'
+  const brandColor = company.design_settings.primary_color || 'var(--accent, #E5A93C)'
 
   return (
     <div
       style={cssVariables}
-      className="min-h-screen bg-[var(--bg-custom-base,#0A0A0C)] text-zinc-100 flex flex-col antialiased selection:bg-white selection:text-black"
+      className="min-h-screen bg-[var(--bg-base,#0C0D0E)] text-[#F4F4F2] flex flex-col antialiased selection:bg-white selection:text-black"
     >
+      {/* 0. Sticky Slim Header */}
+      <PublicHeader
+        company={company}
+        onScrollToBooking={handleScrollToBooking}
+        brandColor={brandColor}
+      />
+
       <main className="flex-1">
         {/* 1. Hero Screen */}
         <HeroBlock
@@ -152,7 +160,7 @@ export const PublicCompanyPage: React.FC = () => {
         {/* 2. Portfolio Gallery */}
         <PortfolioBlock photos={gallery_photos} brandColor={brandColor} />
 
-        {/* 3 & 4 & 5. Services Catalog with Multi-Selection & Calculation */}
+        {/* 3. Services Catalog with Multi-Selection & Calculation */}
         <ServicesBlock
           company={company}
           services={services}
@@ -162,7 +170,7 @@ export const PublicCompanyPage: React.FC = () => {
           brandColor={brandColor}
         />
 
-        {/* 6 & 7. Booking Form & Slot Picker */}
+        {/* 4. Booking Form & Slot Picker */}
         <BookingFormBlock
           company={company}
           services={services}
@@ -172,17 +180,17 @@ export const PublicCompanyPage: React.FC = () => {
         />
       </main>
 
-      {/* 8. Footer Contacts & Schedule */}
+      {/* 5. Footer Contacts & Schedule */}
       <FooterBlock company={company} schedule={weekly_schedule} brandColor={brandColor} />
 
-      {/* Ненавязчивая плашка демо-версии */}
+      {/* Floating Demo Badge (Subtle, non-intrusive) */}
       {Boolean((company as any).is_demo) && (
         <aside
           aria-label="Демонстрационный режим"
-          className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full bg-black/80 border border-amber-500/40 px-3.5 py-1.5 text-[11px] font-semibold text-amber-300 backdrop-blur-md shadow-2xl pointer-events-none select-none"
+          className="fixed bottom-4 right-4 z-30 flex items-center gap-2 rounded-full bg-black/90 border border-white/10 px-3.5 py-1.5 font-mono-tag text-[11px] text-zinc-300 backdrop-blur-sm shadow-xl pointer-events-none select-none"
         >
-          <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
-          Демо-версия сайта
+          <span className="h-2 w-2 rounded-full bg-emerald-400" />
+          <span>Демо-версия сайта</span>
         </aside>
       )}
 

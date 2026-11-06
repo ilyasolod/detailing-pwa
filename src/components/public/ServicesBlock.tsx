@@ -1,6 +1,6 @@
 import React from 'react'
 import type { Service, Company } from '../../types/database'
-import { Check, Clock, Info, ArrowDown } from '@phosphor-icons/react'
+import { Check, Clock, ArrowDown, Info } from '@phosphor-icons/react'
 import { formatDurationHuman } from '../../lib/detailing-engine'
 
 interface ServicesBlockProps {
@@ -18,7 +18,7 @@ export const ServicesBlock: React.FC<ServicesBlockProps> = ({
   selectedServiceIds,
   onToggleService,
   onProceedToBooking,
-  brandColor = '#E5A93C',
+  brandColor = 'var(--accent, #E5A93C)',
 }) => {
   const selectedServices = services.filter((s) => selectedServiceIds.includes(s.id))
   const totalPrice = selectedServices.reduce((sum, s) => sum + s.price_from, 0)
@@ -29,24 +29,30 @@ export const ServicesBlock: React.FC<ServicesBlockProps> = ({
 
   return (
     <section id="services-section" className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
-      <div className="border-b border-white/10 pb-4">
+      {/* Header with Monospace Micro-label and Two-Tone Title */}
+      <div className="border-b border-white/[0.08] pb-4">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-              Прайс-лист студии
-            </span>
-            <h2 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">
-              Каталог услуг
+            <div className="font-mono-tag text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+              // 02 УСЛУГИ И СТОИМОСТЬ
+            </div>
+            <h2
+              className="mt-1 font-bold tracking-tight text-white leading-tight [text-wrap:balance]"
+              style={{ fontSize: 'clamp(22px, 5vw, 32px)', letterSpacing: '-0.02em' }}
+            >
+              <span>Прайс-лист</span>{' '}
+              <span className="text-zinc-500 font-normal">· Выберите нужные позиции</span>
             </h2>
           </div>
-          <span className="text-xs text-zinc-400">
-            Выберите одну или несколько услуг одновременно
-          </span>
+
+          <div className="font-mono-tag text-xs text-zinc-400">
+            {services.length} {services.length === 1 ? 'услуга' : services.length < 5 ? 'услуги' : 'услуг'}
+          </div>
         </div>
       </div>
 
-      {/* Services List */}
-      <div className="mt-6 space-y-3">
+      {/* Editorial List-Rows (Clean horizontal rows with 1px dividers, NOT separated floating cards) */}
+      <div className="mt-4 divide-y divide-white/[0.08] border-b border-white/[0.08]" role="list">
         {services.map((service) => {
           const isSelected = selectedServiceIds.includes(service.id)
           return (
@@ -62,50 +68,53 @@ export const ServicesBlock: React.FC<ServicesBlockProps> = ({
                 }
               }}
               onClick={() => onToggleService(service.id)}
-              className={`group relative flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border p-4 sm:p-5 transition-all duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-400 ${
+              className={`group relative flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-5 px-3 -mx-3 rounded-xl transition-all duration-150 cursor-pointer focus:outline-none focus:ring-1 focus:ring-white/30 ${
                 isSelected
-                  ? 'border-white/40 bg-zinc-800/80 shadow-lg ring-1 ring-white/30'
-                  : 'border-white/10 bg-zinc-900/60 hover:border-white/20 hover:bg-zinc-900'
+                  ? 'bg-white/[0.05]'
+                  : 'hover:bg-white/[0.02]'
               }`}
             >
-              {/* Left Info */}
-              <div className="flex items-start gap-4">
-                {/* Custom Checkbox */}
+              {/* Left Column: Checkbox indicator, Name, Description, Duration */}
+              <div className="flex items-start gap-3.5 min-w-0">
+                {/* Square checkbox indicator */}
                 <div
-                  className={`mt-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg border transition-all ${
+                  className={`mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md border transition-all ${
                     isSelected
                       ? 'border-transparent text-black'
-                      : 'border-white/20 bg-black/40 group-hover:border-white/40'
+                      : 'border-white/20 bg-white/[0.02] group-hover:border-white/40'
                   }`}
                   style={{
                     backgroundColor: isSelected ? brandColor : undefined,
+                    color: isSelected ? 'var(--accent-text, #0C0D0E)' : undefined,
                   }}
                 >
-                  {isSelected && <Check size={16} weight="bold" />}
+                  {isSelected && <Check size={14} weight="bold" />}
                 </div>
 
-                <div>
-                  <h3 className="text-base font-bold text-white group-hover:text-zinc-100 sm:text-lg">
+                <div className="min-w-0">
+                  <h3 className="text-base font-semibold text-white group-hover:text-zinc-100 transition-colors">
                     {service.name}
                   </h3>
+
                   {service.description && (
-                    <p className="mt-1 text-xs text-zinc-400 leading-relaxed sm:text-sm max-w-xl">
+                    <p className="mt-1 text-xs sm:text-sm text-zinc-400 line-clamp-2 leading-relaxed">
                       {service.description}
                     </p>
                   )}
-                  <div className="mt-2.5 flex items-center gap-3 text-xs text-zinc-400">
-                    <span className="flex items-center gap-1">
-                      <Clock size={14} className="text-zinc-500" />
+
+                  <div className="mt-2 flex items-center gap-3 text-xs text-zinc-400">
+                    <span className="inline-flex items-center gap-1 font-mono-tag">
+                      <Clock size={13} className="text-zinc-500" />
                       ~{formatDurationHuman(service.duration_minutes)}
                     </span>
                   </div>
                 </div>
               </div>
 
-              {/* Right Price */}
-              <div className="flex items-center justify-between sm:flex-col sm:items-end gap-1 border-t border-white/5 pt-3 sm:border-0 sm:pt-0">
-                <span className="text-xs text-zinc-400 sm:text-right">Стоимость:</span>
-                <span className="text-lg font-extrabold text-white whitespace-nowrap">
+              {/* Right Column: Tabular price */}
+              <div className="flex items-baseline justify-between sm:flex-col sm:items-end sm:justify-center flex-shrink-0 pt-1 sm:pt-0 pl-8 sm:pl-0">
+                <span className="sm:hidden text-xs text-zinc-400">Стоимость:</span>
+                <span className="font-mono-tag text-base sm:text-lg font-bold text-white whitespace-nowrap">
                   от {service.price_from.toLocaleString('ru-RU')} ₸
                 </span>
               </div>
@@ -114,54 +123,44 @@ export const ServicesBlock: React.FC<ServicesBlockProps> = ({
         })}
       </div>
 
-      {/* Floating / Sticky Total Calculation Panel */}
+      {/* Floating / Sticky Calculation Bar (Mobile-first, safe-area padded) */}
       {selectedServices.length > 0 && (
-        <div className="sticky bottom-4 z-40 mt-8 rounded-2xl border border-white/20 bg-zinc-900/95 p-4 shadow-2xl backdrop-blur-xl animate-fade-up">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                  Выбрано услуг: {selectedServices.length}
-                </span>
-                <span className="text-zinc-600">•</span>
-                <span className="text-xs font-medium text-zinc-300">
-                  Длительность: ~{formatDurationHuman(totalDuration)}
-                  {!isSumMode && selectedServices.length > 1 && (
-                    <span className="ml-1 text-[11px] text-zinc-400 font-normal">
-                      (по самой долгой)
-                    </span>
-                  )}
-                </span>
-              </div>
-
-              <div className="mt-1 flex items-baseline gap-2">
-                <span className="text-xs text-zinc-400">Предварительно:</span>
-                <span
-                  className="text-2xl font-black tracking-tight"
-                  style={{ color: brandColor }}
-                >
+        <aside
+          aria-label="Итоговый расчет выбранных услуг"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.12] bg-[#0C0D0E]/95 px-4 pt-3.5 pb-[max(16px,env(safe-area-inset-bottom))] shadow-2xl backdrop-blur-md"
+        >
+          <div className="mx-auto flex max-w-4xl flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 font-mono-tag text-xs text-zinc-300">
+                <span>Выбрано: {selectedServices.length}</span>
+                <span className="text-zinc-600">/</span>
+                <span>~{formatDurationHuman(totalDuration)}</span>
+                <span className="text-zinc-600">/</span>
+                <span className="font-bold text-white">
                   от {totalPrice.toLocaleString('ru-RU')} ₸
                 </span>
               </div>
 
-              {/* Required ТЗ Disclaimer */}
-              <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-tight text-zinc-400 max-w-md">
-                <Info size={14} className="flex-shrink-0 mt-0.5 text-zinc-500" />
-                «Указанная стоимость является предварительной. Итоговая цена определяется после осмотра автомобиля».
-              </p>
+              <div className="mt-1 flex items-center gap-1.5 text-[11px] text-zinc-400">
+                <Info size={13} className="flex-shrink-0 text-zinc-500" />
+                <span className="truncate">Предварительно, итог после осмотра авто</span>
+              </div>
             </div>
 
             <button
               type="button"
               onClick={onProceedToBooking}
-              className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-6 font-bold text-black shadow-lg transition-all hover:brightness-110 active:scale-[0.98]"
-              style={{ backgroundColor: brandColor }}
+              className="flex min-h-[46px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl px-6 text-sm font-bold shadow-md transition-all hover:brightness-110 active:scale-[0.98] cursor-pointer"
+              style={{
+                backgroundColor: brandColor,
+                color: 'var(--accent-text, #0C0D0E)',
+              }}
             >
-              <span>Перейти к оформлению</span>
-              <ArrowDown size={18} weight="bold" />
+              <span>Перейти к записи</span>
+              <ArrowDown size={16} weight="bold" />
             </button>
           </div>
-        </div>
+        </aside>
       )}
     </section>
   )

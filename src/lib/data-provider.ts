@@ -36,6 +36,11 @@ export interface ClientJsonRecord {
     themePreset?: string
   }
   logoUrl?: string
+  logoStyle?: 'plain' | 'invert' | 'plate'
+  heroPhoto?: string
+  mapUrl?: string
+  gisUrl?: string
+  facts?: Array<{ label: string; value: string }>
   schedule?: {
     openTime?: string
     closeTime?: string
@@ -87,7 +92,16 @@ export function adaptClientJsonToPublicData(
       theme_preset: themePreset,
       primary_color: primaryColor,
       accent_color: accentColor,
+      hero_image: json.heroPhoto,
+      logo_style: json.logoStyle || 'plain',
+      map_url: json.mapUrl,
+      gis_url: json.gisUrl,
+      facts: json.facts,
     },
+    map_url: json.mapUrl,
+    gis_url: json.gisUrl,
+    logo_style: json.logoStyle || 'plain',
+    facts: json.facts,
     max_days_ahead: json.schedule?.maxDaysAhead || 60,
     email: json.ownerEmail || undefined,
     is_demo: json.isDemo !== false,

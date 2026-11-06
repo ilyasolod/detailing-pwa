@@ -1,6 +1,7 @@
 import React from 'react'
 import type { Company, WeeklyScheduleDay } from '../../types/database'
-import { MapPin, WhatsappLogo, Clock } from '@phosphor-icons/react'
+import { MapPin, WhatsappLogo, Clock, ArrowUpRight, Phone } from '@phosphor-icons/react'
+import { isSheetsMode } from '../../config/client-config'
 
 interface FooterBlockProps {
   company: Company
@@ -11,99 +12,172 @@ interface FooterBlockProps {
 export const FooterBlock: React.FC<FooterBlockProps> = ({
   company,
   schedule,
-  brandColor = '#E5A93C',
+  brandColor = 'var(--accent, #E5A93C)',
 }) => {
   const weekdayNames = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота']
+  const currentWeekday = new Date().getDay() // 0 = Sunday, 1 = Monday, etc.
+
+  const cleanPhone = company.whatsapp_number.replace(/\D/g, '')
+  const mapUrl = company.map_url || (company.address ? `https://maps.google.com/?q=${encodeURIComponent(company.address)}` : undefined)
+  const gisUrl = company.gis_url
+
+  const showAdminLink = !isSheetsMode()
 
   return (
-    <footer className="border-t border-white/10 bg-[#060608] pt-12 pb-16 text-xs text-zinc-400">
+    <footer className="relative border-t border-white/[0.08] bg-[#08090A] pt-14 pb-16 text-xs text-zinc-400 overflow-hidden">
       <div className="mx-auto max-w-4xl px-4 sm:px-6">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 pb-10 border-b border-white/5">
-          {/* Studio info */}
-          <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              {company.logo_url ? (
-                <img src={company.logo_url} alt={company.name} className="h-8 w-8 rounded-lg object-cover" />
-              ) : (
-                <div
-                  className="flex h-8 w-8 items-center justify-center rounded-lg font-bold text-black text-xs"
-                  style={{ backgroundColor: brandColor }}
-                >
-                  {company.name.slice(0, 2).toUpperCase()}
-                </div>
-              )}
-              <span className="text-base font-bold text-white">{company.name}</span>
+        
+        {/* Main Footer Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-10 pb-12 border-b border-white/[0.08]">
+          {/* 1. Studio Information */}
+          <div className="space-y-4">
+            <div className="flex items-center gap-2.5">
+              <span className="text-base font-bold tracking-tight text-white">
+                {company.name}
+              </span>
             </div>
-            <p className="text-zinc-400 leading-relaxed">
-              {company.description}
-            </p>
+
+            {company.description && (
+              <p className="text-zinc-400 leading-relaxed text-xs">
+                {company.description}
+              </p>
+            )}
+
             {company.address && (
-              <div className="flex items-center gap-2 text-zinc-300">
-                <MapPin size={16} className="text-zinc-400 flex-shrink-0" />
-                <span>{company.address}</span>
+              <div className="pt-1">
+                <div className="font-mono-tag text-[10px] uppercase text-zinc-500 mb-1">
+                  Адрес студии
+                </div>
+                <div className="flex items-start gap-2 text-zinc-300">
+                  <MapPin size={16} className="text-zinc-400 flex-shrink-0 mt-0.5" />
+                  <span>{company.address}</span>
+                </div>
+
+                {mapUrl && (
+                  <a
+                    href={mapUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 mt-2 text-xs font-medium text-zinc-300 hover:text-white transition-colors underline decoration-white/20 underline-offset-4"
+                  >
+                    <span>Открыть на карте</span>
+                    <ArrowUpRight size={13} />
+                  </a>
+                )}
               </div>
             )}
           </div>
 
-          {/* Schedule */}
+          {/* 2. Schedule by day of week */}
           <div>
-            <h4 className="text-sm font-bold text-white mb-3 flex items-center gap-1.5">
-              <Clock size={16} className="text-zinc-400" />
-              График работы студии
-            </h4>
-            <div className="space-y-1.5">
-              {schedule.map((day) => (
-                <div key={day.weekday} className="flex justify-between">
-                  <span className="text-zinc-400">{weekdayNames[day.weekday]}:</span>
-                  <span className={day.is_working ? 'text-zinc-200 font-medium' : 'text-zinc-500'}>
-                    {day.is_working ? `${day.opening_time} – ${day.closing_time}` : 'Выходной'}
-                  </span>
-                </div>
-              ))}
+            <div className="font-mono-tag text-[10px] uppercase text-zinc-500 mb-3 flex items-center gap-1.5">
+              <Clock size={14} className="text-zinc-400" />
+              <span>Режим работы</span>
+            </div>
+
+            <div className="space-y-2">
+              {schedule.map((day) => {
+                const isToday = day.weekday === currentWeekday
+                return (
+                  <div
+                    key={day.weekday}
+                    className={`flex items-center justify-between text-xs py-0.5 ${
+                      isToday ? 'font-bold text-white' : 'text-zinc-400'
+                    }`}
+                  >
+                    <span className="flex items-center gap-1.5">
+                      {isToday && (
+                        <span
+                          className="h-1.5 w-1.5 rounded-full"
+                          style={{ backgroundColor: brandColor }}
+                        />
+                      )}
+                      <span>{weekdayNames[day.weekday]}</span>
+                    </span>
+
+                    <span className="font-mono-tag text-[11px]">
+                      {day.is_working ? `${day.opening_time} – ${day.closing_time}` : 'Выходной'}
+                    </span>
+                  </div>
+                )
+              })}
             </div>
           </div>
 
-          {/* Contacts */}
+          {/* 3. Direct Contact Buttons */}
           <div>
-            <h4 className="text-sm font-bold text-white mb-3">Контакты и связь</h4>
-            <p className="text-zinc-400 mb-4">
-              Возникли вопросы по услугам или нестандартным работам? Напишите владельцу студии напрямую.
+            <div className="font-mono-tag text-[10px] uppercase text-zinc-500 mb-3">
+              Связь с администрацией
+            </div>
+            <p className="text-zinc-400 mb-4 leading-relaxed">
+              Индивидуальные пожелания, корпоративные клиенты или вопросы по детейлингу:
             </p>
-            <div className="flex flex-col gap-2 items-start">
+
+            <div className="flex flex-col gap-2.5 items-start">
               <a
-                href={`https://wa.me/${company.whatsapp_number.replace(/\D/g, '')}`}
+                href={`https://wa.me/${cleanPhone}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-white/10 hover:bg-white/15 px-4 py-2.5 font-semibold text-white transition-colors"
+                className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.08] px-4 py-2.5 font-semibold text-white transition-colors"
               >
                 <WhatsappLogo size={18} className="text-emerald-400" />
-                <span>WhatsApp студии</span>
+                <span>Написать в WhatsApp</span>
               </a>
-              {(company as any).email && (
+
+              {company.whatsapp_number && (
                 <a
-                  href={`mailto:${(company as any).email}`}
-                  className="inline-flex items-center gap-2 text-xs text-zinc-400 hover:text-white transition-colors py-1"
+                  href={`tel:+${cleanPhone}`}
+                  className="inline-flex items-center gap-2 font-mono-tag text-xs text-zinc-300 hover:text-white transition-colors py-1"
                 >
-                  <span>✉️ {(company as any).email}</span>
+                  <Phone size={14} className="text-zinc-400" />
+                  <span>+{cleanPhone}</span>
+                </a>
+              )}
+
+              {gisUrl && (
+                <a
+                  href={gisUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-white transition-colors pt-1"
+                >
+                  <span>Карточка в 2ГИС</span>
+                  <ArrowUpRight size={13} />
                 </a>
               )}
             </div>
           </div>
         </div>
 
-        <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-zinc-500">
+        {/* Giant Monospace Brand Wordmark in Footer (Authoritative brand anchor inspired by Keel/Onward) */}
+        <div className="pt-10 pb-6 overflow-hidden select-none pointer-events-none">
+          <div
+            className="font-black tracking-tighter text-white/[0.05] uppercase truncate leading-none text-center"
+            style={{ fontSize: 'clamp(48px, 14vw, 120px)' }}
+          >
+            {company.name}
+          </div>
+        </div>
+
+        {/* Bottom Credits & Copyright */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-6 border-t border-white/[0.05] text-[11px] text-zinc-500 font-mono-tag">
           <div>
             © {new Date().getFullYear()} {company.name}. Все права защищены.
           </div>
+
           <div className="flex items-center gap-3">
-            <span>Автономное веб-приложение PWA</span>
-            <span>•</span>
-            <a
-              href={`/c/${company.slug}/admin`}
-              className="text-zinc-400 hover:text-white transition-colors underline decoration-white/20 underline-offset-4"
-            >
-              Вход для владельца
-            </a>
+            <span>PWA Онлайн-запись</span>
+            {showAdminLink && (
+              <>
+                <span>/</span>
+                <a
+                  href={`/c/${company.slug}/admin`}
+                  className="text-zinc-400 hover:text-white transition-colors underline decoration-white/20 underline-offset-4"
+                >
+                  Вход для владельца
+                </a>
+              </>
+            )}
           </div>
         </div>
       </div>

@@ -11,6 +11,10 @@ export interface DesignSettings {
   border_radius?: string
   hero_image?: string
   image_style?: string
+  logo_style?: 'plain' | 'invert' | 'plate'
+  map_url?: string
+  gis_url?: string
+  facts?: Array<{ label: string; value: string }>
 }
 
 export type DurationCalculationMode = 'max' | 'sum'
@@ -28,6 +32,10 @@ export interface Company {
   duration_calculation_mode?: DurationCalculationMode
   active: boolean
   created_at: string
+  map_url?: string
+  gis_url?: string
+  logo_style?: 'plain' | 'invert' | 'plate'
+  facts?: Array<{ label: string; value: string }>
 }
 
 export type AdminRole = 'owner' | 'admin'
