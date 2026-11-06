@@ -12,7 +12,7 @@ interface FooterBlockProps {
 export const FooterBlock: React.FC<FooterBlockProps> = ({
   company,
   schedule,
-  brandColor = 'var(--accent, #E5A93C)',
+  brandColor = 'var(--accent, #F4F4F2)',
 }) => {
   const weekdayNames = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота']
   const currentWeekday = new Date().getDay() // 0 = Sunday, 1 = Monday, etc.

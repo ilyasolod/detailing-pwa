@@ -72,8 +72,8 @@ export function adaptClientJsonToPublicData(
   slug: string
 ): CompanyPublicData {
   const companyId = `client-${slug}`
-  const primaryColor = json.colors?.primary || '#E5A93C'
-  const accentColor = json.colors?.accent || '#F59E0B'
+  const primaryColor = json.colors?.primary || '#F4F4F2'
+  const accentColor = json.colors?.accent || '#FFFFFF'
   const themePreset = json.colors?.themePreset || 'dark_studio'
 
   const company: Company & { max_days_ahead?: number; email?: string; is_demo?: boolean } = {

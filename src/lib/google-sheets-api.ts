@@ -302,8 +302,8 @@ export function adaptSheetsConfigToPublicData(
     duration_calculation_mode: 'sum',
     design_settings: {
       theme_preset: 'dark_studio',
-      primary_color: '#E5A93C',
-      accent_color: '#F59E0B',
+      primary_color: '#F4F4F2',
+      accent_color: '#FFFFFF',
     },
     max_days_ahead: cfg.maxDaysAhead || 60,
     email: cfg.ownerEmail || undefined,

@@ -143,8 +143,8 @@ function commandNew(rawSlug) {
     ownerEmail: '',
     address: 'г. Алматы, ул. Абая, 150',
     colors: {
-      primary: '#E5A93C',
-      accent: '#F59E0B',
+      primary: '#F4F4F2',
+      accent: '#FFFFFF',
       themePreset: 'dark_studio'
     },
     logoUrl: '',

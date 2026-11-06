@@ -42,9 +42,9 @@ export const DEMO_COMPANY_DETAIL_LAB: DemoCompanyBundle = {
     duration_calculation_mode: 'max',
     design_settings: {
       theme_preset: 'dark_studio',
-      primary_color: '#E5A93C', // Deep amber gold
+      primary_color: '#F4F4F2', // Crisp editorial white
       secondary_color: '#1E2024',
-      accent_color: '#F59E0B',
+      accent_color: '#FFFFFF',
       background_color: '#0A0A0C',
       text_color: '#F4F4F6',
       font_pair: 'Inter',

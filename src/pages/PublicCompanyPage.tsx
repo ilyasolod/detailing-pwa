@@ -135,7 +135,7 @@ export const PublicCompanyPage: React.FC = () => {
 
   const { company, services, gallery_photos, weekly_schedule } = data
   const cssVariables = getCompanyCssVariables(company.design_settings)
-  const brandColor = company.design_settings.primary_color || 'var(--accent, #E5A93C)'
+  const brandColor = company.design_settings.primary_color || 'var(--accent, #F4F4F2)'
 
   return (
     <div

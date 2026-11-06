@@ -36,10 +36,10 @@
   --text-muted:     #71717A; /* 4.6:1 against #0C0D0E */
 
   /* ─── Accent & Brand ─────────────────────────────────────── */
-  --accent:              #E5A93C;
+  --accent:              #F4F4F2;
   --accent-text:         #0C0D0E;
-  --brand-primary:       #E5A93C;
-  --brand-accent:        #F59E0B;
+  --brand-primary:       #F4F4F2;
+  --brand-accent:        #FFFFFF;
 
   /* ─── Geometry ───────────────────────────────────────────── */
   --radius-sm: 8px;

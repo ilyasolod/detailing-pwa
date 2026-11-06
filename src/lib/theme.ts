@@ -34,7 +34,7 @@ export function getAccentContrastColor(accentHex: string): string {
  */
 export function getCompanyCssVariables(settings?: DesignSettings): React.CSSProperties {
   const preset = settings?.theme_preset || 'dark_studio'
-  const primary = settings?.primary_color || (preset === 'clean_automotive' ? '#3B82F6' : preset === 'performance' ? '#EF4444' : '#E5A93C')
+  const primary = settings?.primary_color || (preset === 'clean_automotive' ? '#3B82F6' : preset === 'performance' ? '#EF4444' : '#F4F4F2')
   const accent = settings?.accent_color || primary
   const bg = settings?.background_color || '#0C0D0E'
   const radius = settings?.border_radius || '12px'

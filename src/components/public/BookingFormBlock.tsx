@@ -62,7 +62,7 @@ export const BookingFormBlock: React.FC<BookingFormBlockProps> = ({
   services,
   selectedServiceIds,
   onBookingCreated,
-  brandColor = 'var(--accent, #E5A93C)',
+  brandColor = 'var(--accent, #F4F4F2)',
 }) => {
   const maxDays = (company as any).max_days_ahead || 14
   const upcomingDays = getUpcomingDays(Math.min(Math.max(Number(maxDays) || 14, 1), 60))

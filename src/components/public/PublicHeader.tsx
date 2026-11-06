@@ -11,7 +11,7 @@ interface PublicHeaderProps {
 export const PublicHeader: React.FC<PublicHeaderProps> = ({
   company,
   onScrollToBooking,
-  brandColor = 'var(--accent, #E5A93C)',
+  brandColor = 'var(--accent, #F4F4F2)',
 }) => {
   const logoStyle = company.logo_style || (company.design_settings as any)?.logo_style || 'plain'
 

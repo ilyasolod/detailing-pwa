@@ -15,7 +15,7 @@ export const HeroBlock: React.FC<HeroBlockProps> = ({
   onScrollToBooking,
   onScrollToPortfolio,
 }) => {
-  const brandColor = company.design_settings.primary_color || 'var(--accent, #E5A93C)'
+  const brandColor = company.design_settings.primary_color || 'var(--accent, #F4F4F2)'
   const heroImage =
     company.design_settings.hero_image ||
     'https://images.unsplash.com/photo-1618843479313-40f8afb4b4d8?auto=format&fit=crop&w=1600&q=85'

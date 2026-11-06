@@ -18,7 +18,7 @@ export const ServicesBlock: React.FC<ServicesBlockProps> = ({
   selectedServiceIds,
   onToggleService,
   onProceedToBooking,
-  brandColor = 'var(--accent, #E5A93C)',
+  brandColor = 'var(--accent, #F4F4F2)',
 }) => {
   const selectedServices = services.filter((s) => selectedServiceIds.includes(s.id))
   const totalPrice = selectedServices.reduce((sum, s) => sum + s.price_from, 0)
