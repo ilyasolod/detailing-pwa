@@ -14,13 +14,25 @@ export interface ClientConfig {
   scriptUrl: string
 }
 
-const rawDataSource = (import.meta.env.VITE_DATA_SOURCE || 'demo').toLowerCase().trim()
-const dataSource: DataSourceMode = rawDataSource === 'sheets' ? 'sheets' : 'demo'
-const scriptUrl = (import.meta.env.VITE_SCRIPT_URL || '').trim()
+// Эталонная ссылка пользователя на рабочий Google Apps Script
+export const MASTER_SHEETS_SCRIPT_URL =
+  'https://script.google.com/macros/s/AKfycbxoX56duGxZu_9W_2TSRTlxHjKKee1wDPy_KfzouVPJ-jE944RDUlrqtfcLGEHusBJ9/exec'
+
+const rawDataSource = (import.meta.env.VITE_DATA_SOURCE || 'sheets').toLowerCase().trim()
+const rawScriptUrl = (import.meta.env.VITE_SCRIPT_URL || '').trim()
+
+// Если указан URL скрипта или режим sheets — используем URL скрипта
+const scriptUrl = rawScriptUrl || (rawDataSource === 'sheets' ? MASTER_SHEETS_SCRIPT_URL : '')
+const dataSource: DataSourceMode = (rawDataSource === 'sheets' || Boolean(scriptUrl)) ? 'sheets' : 'demo'
 
 export const clientConfig: ClientConfig = {
   dataSource,
   scriptUrl,
+}
+
+export function setRuntimeScriptUrl(url: string, mode: DataSourceMode = 'sheets'): void {
+  clientConfig.scriptUrl = url
+  clientConfig.dataSource = mode
 }
 
 export function isSheetsMode(): boolean {

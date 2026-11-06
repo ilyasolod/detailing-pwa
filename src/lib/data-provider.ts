@@ -7,7 +7,7 @@
  * - demo  : работа через существующий detailing-engine или локальный client.json
  */
 
-import { isSheetsMode } from '../config/client-config'
+import { isSheetsMode, setRuntimeScriptUrl } from '../config/client-config'
 import type { CompanyPublicData, AvailableSlot, Booking, Company, Service, GalleryPhoto, WeeklyScheduleDay } from '../types/database'
 import {
   fetchSheetsConfig,
@@ -219,6 +219,31 @@ export async function getStudioData(slug = 'detail-lab'): Promise<CompanyPublicD
         if (clientJson && (clientJson.studioName || clientJson.slug)) {
           clientDataMemoryCache.set(slug, clientJson)
           clientDataMemoryCache.set(clientJson.slug, clientJson)
+
+          // Если у клиента прописан scriptUrl и отключен режим демо:
+          if (clientJson.scriptUrl && clientJson.isDemo === false) {
+            setRuntimeScriptUrl(clientJson.scriptUrl, 'sheets')
+            try {
+              const config = await fetchSheetsConfig()
+              const publicData = adaptSheetsConfigToPublicData(config, slug)
+              // Сохраняем фото и логотип из client.json если они есть
+              if (clientJson.photos && clientJson.photos.length > 0) {
+                publicData.gallery_photos = clientJson.photos.map((url, i) => ({
+                  id: `photo-${i + 1}`,
+                  company_id: publicData.company.id,
+                  image_url: url,
+                  sort_order: i + 1,
+                }))
+              }
+              if (clientJson.logoUrl) {
+                publicData.company.logo_url = clientJson.logoUrl
+              }
+              return publicData
+            } catch (err) {
+              console.warn('Не удалось загрузить таблицу клиента, откат к client.json:', err)
+            }
+          }
+
           return adaptClientJsonToPublicData(clientJson, slug)
         }
       }
@@ -262,6 +287,16 @@ export async function getAvailableSlots(
   const cachedClient = Array.from(clientDataMemoryCache.values()).find(
     (c) => `client-${c.slug}` === companyId || c.slug === companyId || companyId === 'sheets-studio'
   )
+  if (cachedClient && cachedClient.scriptUrl && cachedClient.isDemo === false) {
+    setRuntimeScriptUrl(cachedClient.scriptUrl, 'sheets')
+    const res = await fetchSheetsSlots(dateStr, serviceIds)
+    const slots = res.slots as AvailableSlot[] & { message?: string }
+    if (res.message) {
+      slots.message = res.message
+    }
+    return slots
+  }
+
   if (cachedClient) {
     const openTime = cachedClient.schedule?.openTime || '09:00'
     const closeTime = cachedClient.schedule?.closeTime || '20:00'
@@ -319,6 +354,13 @@ export interface SubmitBookingParams {
  * Отправка бронирования
  */
 export async function submitBooking(params: SubmitBookingParams): Promise<Booking> {
+  const cachedClient = Array.from(clientDataMemoryCache.values()).find(
+    (c) => `client-${c.slug}` === params.companyId || c.slug === params.companyId
+  )
+  if (cachedClient && cachedClient.scriptUrl && cachedClient.isDemo === false) {
+    setRuntimeScriptUrl(cachedClient.scriptUrl, 'sheets')
+  }
+
   if (isSheetsMode()) {
     const dateObj = new Date(params.startsAt)
     const year = dateObj.getFullYear()
@@ -344,9 +386,6 @@ export async function submitBooking(params: SubmitBookingParams): Promise<Bookin
   }
 
   // Если это клиент из Фабрики Клиентов (client.json в демо-режиме)
-  const cachedClient = Array.from(clientDataMemoryCache.values()).find(
-    (c) => `client-${c.slug}` === params.companyId || c.slug === params.companyId
-  )
   if (cachedClient) {
     const bookingNum = 'DT-DEMO-' + Math.floor(1000 + Math.random() * 9000)
     const matchedServices = (cachedClient.services || []).filter((s) => params.serviceIds.includes(s.id))
