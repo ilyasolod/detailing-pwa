@@ -85,8 +85,16 @@ function clientsStaticPlugin(): Plugin {
     name: 'clients-static-plugin',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        if (req.url && req.url.startsWith('/clients/')) {
-          const cleanPath = req.url.split('?')[0].replace(/^\/clients\//, '')
+        if (!req.url) return next()
+
+        // 1. Прямой запрос к /clients/<slug>/...
+        if (req.url.startsWith('/clients/')) {
+          // Если Vite импортирует файл как JS-модуль (?import), отдаём управление Vite
+          if (req.url.includes('import')) {
+            return next()
+          }
+
+          const cleanPath = decodeURIComponent(req.url.split('?')[0].replace(/^\/clients\//, ''))
           const filePath = path.resolve(clientsRootDir, cleanPath)
           if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
             const ext = path.extname(filePath).toLowerCase()
@@ -103,6 +111,20 @@ function clientsStaticPlugin(): Plugin {
             return
           }
         }
+
+        // 2. Запрос к /client.json в режиме конкретного клиента
+        if (req.url === '/client.json' || req.url.startsWith('/client.json?')) {
+          const defaultSlug = process.env.VITE_DEFAULT_COMPANY_SLUG
+          if (defaultSlug) {
+            const clientJsonPath = path.resolve(clientsRootDir, defaultSlug, 'client.json')
+            if (fs.existsSync(clientJsonPath)) {
+              res.setHeader('Content-Type', 'application/json')
+              fs.createReadStream(clientJsonPath).pipe(res)
+              return
+            }
+          }
+        }
+
         next()
       })
     },

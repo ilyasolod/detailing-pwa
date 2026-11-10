@@ -64,6 +64,31 @@ export interface ClientJsonRecord {
 // Кэш загруженных client.json для быстрого синхронного доступа к расписанию и слотам
 const clientDataMemoryCache = new Map<string, ClientJsonRecord>()
 
+// Статический реестр клиентов из папки clients/ (eagerly resolved by Vite at build and dev time)
+function populateClientRegistry(): void {
+  try {
+    const eagerClients = import.meta.glob<Record<string, any>>('../../clients/*/client.json', {
+      eager: true,
+    })
+    for (const [filePath, mod] of Object.entries(eagerClients)) {
+      const json = (mod?.default || mod) as ClientJsonRecord
+      if (json && (json.slug || json.studioName)) {
+        const detectedSlug = json.slug || filePath.split('/').slice(-2)[0]
+        if (detectedSlug) {
+          clientDataMemoryCache.set(detectedSlug, json)
+          clientDataMemoryCache.set(detectedSlug.toLowerCase(), json)
+          const normalized = detectedSlug.toLowerCase().replace(/[^a-z0-9_-]+/g, '-')
+          clientDataMemoryCache.set(normalized, json)
+        }
+      }
+    }
+  } catch {
+    // В изолированных средах или тестах
+  }
+}
+
+populateClientRegistry()
+
 /**
  * Преобразование client.json (из папки clients/<slug>/) в формат CompanyPublicData
  */
@@ -195,7 +220,80 @@ export function formatCurrency(amount: number): string {
  * Получение всех публичных данных студии (название, контакты, услуги, график)
  */
 export async function getStudioData(slug = 'detail-lab'): Promise<CompanyPublicData | null> {
-  // 1. Боевой режим Google Таблицы (VITE_DATA_SOURCE=sheets)
+  const normalizedSlug = slug.toLowerCase().replace(/[^a-z0-9_-]+/g, '-')
+
+  // 1. ПРИОРИТЕТ #1: Проверяем Фабрику Клиентов (client.json)
+  // Сначала проверяем предзагруженный в память реестр клиентов из папки clients/
+  let clientJson = clientDataMemoryCache.get(slug) || clientDataMemoryCache.get(normalizedSlug)
+
+  // Если в памяти еще нет — пробуем загрузить динамически через fetch
+  if (!clientJson) {
+    try {
+      const urlsToTry = [
+        `/clients/${encodeURIComponent(slug)}/client.json`,
+        `/clients/${encodeURIComponent(normalizedSlug)}/client.json`,
+      ]
+      // В одиночной сборке в корне лежит /client.json
+      if (slug === import.meta.env.VITE_DEFAULT_COMPANY_SLUG || slug === 'sheets-studio') {
+        urlsToTry.push('/client.json')
+      }
+      for (const url of urlsToTry) {
+        try {
+          const res = await fetch(url)
+          if (res.ok) {
+            const fetched = (await res.json()) as ClientJsonRecord
+            if (fetched && (fetched.studioName || fetched.slug)) {
+              clientJson = fetched
+              clientDataMemoryCache.set(slug, fetched)
+              clientDataMemoryCache.set(fetched.slug, fetched)
+              break
+            }
+          }
+        } catch {
+          // пробуем следующий URL
+        }
+      }
+    } catch {
+      // client.json не найден
+    }
+  }
+
+  // Если найден клиент из Фабрики Клиентов:
+  if (clientJson) {
+    clientDataMemoryCache.set(slug, clientJson)
+    clientDataMemoryCache.set(clientJson.slug, clientJson)
+
+    // Если у этого конкретного клиента подключена боевая таблица:
+    if (clientJson.scriptUrl && clientJson.isDemo === false) {
+      setRuntimeScriptUrl(clientJson.scriptUrl, 'sheets')
+      try {
+        const config = await fetchSheetsConfig()
+        const publicData = adaptSheetsConfigToPublicData(config, slug)
+        if (clientJson.photos && clientJson.photos.length > 0) {
+          publicData.gallery_photos = clientJson.photos.map((url, i) => ({
+            id: `photo-${i + 1}`,
+            company_id: publicData.company.id,
+            image_url: url,
+            sort_order: i + 1,
+          }))
+        }
+        if (clientJson.logoUrl) {
+          publicData.company.logo_url = clientJson.logoUrl
+        }
+        if (clientJson.heroPhoto) {
+          publicData.company.design_settings.hero_image = clientJson.heroPhoto
+        }
+        return publicData
+      } catch (err) {
+        console.warn('Не удалось загрузить таблицу клиента, откат к client.json:', err)
+      }
+    }
+
+    // Демо-режим клиента из Фабрики: возвращаем его личные данные, шапку и услуги
+    return adaptClientJsonToPublicData(clientJson, slug)
+  }
+
+  // 2. ПРИОРИТЕТ #2: Глобальный боевой режим Google Таблицы (VITE_DATA_SOURCE=sheets) — для мастер-шаблона Detail Lab
   if (isSheetsMode()) {
     try {
       const config = await fetchSheetsConfig()
@@ -206,53 +304,7 @@ export async function getStudioData(slug = 'detail-lab'): Promise<CompanyPublicD
     }
   }
 
-  // 2. Проверяем наличие персонализированного client.json (в папке /clients/<slug>/ или /client.json)
-  try {
-    const urlsToTry = [
-      `/clients/${encodeURIComponent(slug)}/client.json`,
-      `/client.json`,
-    ]
-    for (const url of urlsToTry) {
-      const res = await fetch(url)
-      if (res.ok) {
-        const clientJson = (await res.json()) as ClientJsonRecord
-        if (clientJson && (clientJson.studioName || clientJson.slug)) {
-          clientDataMemoryCache.set(slug, clientJson)
-          clientDataMemoryCache.set(clientJson.slug, clientJson)
-
-          // Если у клиента прописан scriptUrl и отключен режим демо:
-          if (clientJson.scriptUrl && clientJson.isDemo === false) {
-            setRuntimeScriptUrl(clientJson.scriptUrl, 'sheets')
-            try {
-              const config = await fetchSheetsConfig()
-              const publicData = adaptSheetsConfigToPublicData(config, slug)
-              // Сохраняем фото и логотип из client.json если они есть
-              if (clientJson.photos && clientJson.photos.length > 0) {
-                publicData.gallery_photos = clientJson.photos.map((url, i) => ({
-                  id: `photo-${i + 1}`,
-                  company_id: publicData.company.id,
-                  image_url: url,
-                  sort_order: i + 1,
-                }))
-              }
-              if (clientJson.logoUrl) {
-                publicData.company.logo_url = clientJson.logoUrl
-              }
-              return publicData
-            } catch (err) {
-              console.warn('Не удалось загрузить таблицу клиента, откат к client.json:', err)
-            }
-          }
-
-          return adaptClientJsonToPublicData(clientJson, slug)
-        }
-      }
-    }
-  } catch {
-    // client.json не найден — переходим к стандартным демо-компаниям
-  }
-
-  // 3. Стандартные встроенные демо-компании (detail-lab, auto-studio)
+  // 3. ПРИОРИТЕТ #3: Стандартные встроенные демо-компании (detail-lab, auto-studio)
   return getCompanyBySlugEngine(slug)
 }
 
@@ -264,6 +316,7 @@ export function invalidateStudioCache(): void {
     invalidateSheetsConfigCache()
   }
   clientDataMemoryCache.clear()
+  populateClientRegistry()
 }
 
 /**
@@ -274,19 +327,12 @@ export async function getAvailableSlots(
   serviceIds: string[],
   dateStr: string
 ): Promise<AvailableSlot[]> {
-  if (isSheetsMode()) {
-    const res = await fetchSheetsSlots(dateStr, serviceIds)
-    const slots = res.slots as AvailableSlot[] & { message?: string }
-    if (res.message) {
-      slots.message = res.message
-    }
-    return slots
-  }
-
-  // Если это клиент из Фабрики Клиентов (client.json)
+  // 1. ПРИОРИТЕТ #1: Клиент из Фабрики Клиентов (client.json)
   const cachedClient = Array.from(clientDataMemoryCache.values()).find(
     (c) => `client-${c.slug}` === companyId || c.slug === companyId || companyId === 'sheets-studio'
   )
+
+  // Если у клиента боевая таблица:
   if (cachedClient && cachedClient.scriptUrl && cachedClient.isDemo === false) {
     setRuntimeScriptUrl(cachedClient.scriptUrl, 'sheets')
     const res = await fetchSheetsSlots(dateStr, serviceIds)
@@ -297,6 +343,7 @@ export async function getAvailableSlots(
     return slots
   }
 
+  // Если это клиент в демо-режиме:
   if (cachedClient) {
     const openTime = cachedClient.schedule?.openTime || '09:00'
     const closeTime = cachedClient.schedule?.closeTime || '20:00'
@@ -330,7 +377,17 @@ export async function getAvailableSlots(
     return slots
   }
 
-  // Режим demo мастер-шаблона
+  // 2. ПРИОРИТЕТ #2: Глобальный режим Google Таблицы
+  if (isSheetsMode()) {
+    const res = await fetchSheetsSlots(dateStr, serviceIds)
+    const slots = res.slots as AvailableSlot[] & { message?: string }
+    if (res.message) {
+      slots.message = res.message
+    }
+    return slots
+  }
+
+  // 3. Режим demo мастер-шаблона
   return getAvailableSlotsEngine(companyId, serviceIds, dateStr)
 }
 
@@ -357,11 +414,10 @@ export async function submitBooking(params: SubmitBookingParams): Promise<Bookin
   const cachedClient = Array.from(clientDataMemoryCache.values()).find(
     (c) => `client-${c.slug}` === params.companyId || c.slug === params.companyId
   )
+
+  // 1. ПРИОРИТЕТ #1: Клиент из Фабрики Клиентов
   if (cachedClient && cachedClient.scriptUrl && cachedClient.isDemo === false) {
     setRuntimeScriptUrl(cachedClient.scriptUrl, 'sheets')
-  }
-
-  if (isSheetsMode()) {
     const dateObj = new Date(params.startsAt)
     const year = dateObj.getFullYear()
     const month = String(dateObj.getMonth() + 1).padStart(2, '0')
@@ -419,7 +475,32 @@ export async function submitBooking(params: SubmitBookingParams): Promise<Bookin
     }
   }
 
-  // Режим demo мастер-шаблона
+  // 2. ПРИОРИТЕТ #2: Глобальный режим Google Таблицы
+  if (isSheetsMode()) {
+    const dateObj = new Date(params.startsAt)
+    const year = dateObj.getFullYear()
+    const month = String(dateObj.getMonth() + 1).padStart(2, '0')
+    const day = String(dateObj.getDate()).padStart(2, '0')
+    const hours = String(dateObj.getHours()).padStart(2, '0')
+    const minutes = String(dateObj.getMinutes()).padStart(2, '0')
+
+    const dateStr = `${year}-${month}-${day}`
+    const timeStr = `${hours}:${minutes}`
+
+    return createSheetsBooking({
+      name: params.clientName,
+      phone: params.clientPhone,
+      carMake: params.carMake,
+      carModel: params.carModel,
+      date: dateStr,
+      time: timeStr,
+      serviceIds: params.serviceIds,
+      comment: params.comment,
+      website: params.website,
+    })
+  }
+
+  // 3. Режим demo мастер-шаблона
   return createBookingEngine({
     companyId: params.companyId,
     serviceIds: params.serviceIds,

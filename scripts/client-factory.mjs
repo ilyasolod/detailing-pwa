@@ -211,30 +211,48 @@ function commandNew(rawSlug) {
 // ============================================================================
 // 2. COMMAND: client:dev <slug>
 // ============================================================================
-function commandDev(slug) {
-  if (!slug) {
+function commandDev(rawSlug) {
+  if (!rawSlug) {
     console.error('\n❌ Укажите slug клиента для запуска. Пример: pnpm run client:dev autolab-7k3p\n')
     process.exit(1)
   }
 
-  const clientDir = path.join(clientsDir, slug)
-  const clientConfigPath = path.join(clientDir, 'client.json')
+  let slug = rawSlug
+  let clientDir = path.join(clientsDir, slug)
+  if (!fs.existsSync(clientDir)) {
+    const normalized = rawSlug.toLowerCase().replace(/[^a-z0-9_-]+/g, '-')
+    if (fs.existsSync(path.join(clientsDir, normalized))) {
+      slug = normalized
+      clientDir = path.join(clientsDir, slug)
+    }
+  }
 
+  const clientConfigPath = path.join(clientDir, 'client.json')
   if (!fs.existsSync(clientConfigPath)) {
     console.error(`\n❌ Клиент "${slug}" не найден в папке clients/\n`)
     process.exit(1)
   }
 
-  console.log(`\n🚀 Запуск локального сайта для клиента: ${slug}`)
-  console.log(`🌐 Ссылка откроется по адресу: http://localhost:5173/c/${slug}\n`)
+  const clientConfig = JSON.parse(fs.readFileSync(clientConfigPath, 'utf-8'))
+  const isDemo = clientConfig.isDemo !== false && !clientConfig.scriptUrl
+  const mode = isDemo ? 'demo' : 'sheets'
+  const scriptUrl = isDemo ? '' : (clientConfig.scriptUrl || '')
+
+  console.log(`\n======================================================`)
+  console.log(`  🚀 Запуск сайта: ${clientConfig.studioName} (${slug})`)
+  console.log(`  Режим:           ${mode === 'sheets' ? 'БОЕВОЙ (Таблица)' : 'ДЕМО-ВЕРСИЯ'}`)
+  console.log(`  🌐 Браузер откроется: http://localhost:5173/c/${slug}`)
+  console.log(`======================================================\n`)
 
   const env = {
     ...process.env,
     VITE_DEFAULT_COMPANY_SLUG: slug,
     CLIENT_SLUG: slug,
+    VITE_DATA_SOURCE: mode,
+    VITE_SCRIPT_URL: scriptUrl,
   }
 
-  spawnSync('pnpm exec vite', {
+  spawnSync(`pnpm exec vite --open /c/${slug}`, {
     cwd: rootDir,
     env,
     stdio: 'inherit',
@@ -395,6 +413,15 @@ function commandBuild(slug, isDemoFlag) {
     copyDirSync(clientPhotosDir, targetPhotosDir2)
   }
 
+  // Копируем логотип клиента
+  for (const logoName of ['logo.webp', 'logo.jpg', 'logo.png', 'logo.svg']) {
+    const srcLogo = path.join(clientDir, logoName)
+    if (fs.existsSync(srcLogo)) {
+      fs.copyFileSync(srcLogo, path.join(outputDir, logoName))
+      fs.copyFileSync(srcLogo, path.join(targetClientDir, logoName))
+    }
+  }
+
   // Безопасность и SEO: для демо-сайтов запрещаем индексацию
   fs.writeFileSync(path.join(outputDir, 'robots.txt'), 'User-agent: *\nDisallow: /\n', 'utf-8')
   fs.writeFileSync(path.join(outputDir, '_headers'), '/*\n  X-Robots-Tag: noindex, nofollow\n', 'utf-8')
@@ -551,7 +578,9 @@ function commandArchive(slug) {
 function commandList() {
   ensureDir(clientsDir)
   const entries = fs.readdirSync(clientsDir, { withFileTypes: true })
-  const clientFolders = entries.filter((e) => e.isDirectory())
+  const clientFolders = entries.filter(
+    (e) => e.isDirectory() && !e.name.startsWith('1111') && fs.existsSync(path.join(clientsDir, e.name, 'client.json'))
+  )
 
   if (clientFolders.length === 0) {
     console.log('\n📭 В папке clients/ пока нет клиентов.')
@@ -611,7 +640,14 @@ function commandList() {
 // ============================================================================
 function commandDemosBuild() {
   ensureDir(clientsDir)
-  const clientEntries = fs.readdirSync(clientsDir, { withFileTypes: true }).filter((e) => e.isDirectory())
+  const clientEntries = fs
+    .readdirSync(clientsDir, { withFileTypes: true })
+    .filter(
+      (e) =>
+        e.isDirectory() &&
+        !e.name.startsWith('1111') &&
+        fs.existsSync(path.join(clientsDir, e.name, 'client.json'))
+    )
 
   console.log(`\n======================================================`)
   console.log(`  Сборка Единого Демо-Портала (Cloudflare Pages)`)

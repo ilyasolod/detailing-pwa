@@ -18,8 +18,10 @@ export interface ClientConfig {
 export const MASTER_SHEETS_SCRIPT_URL =
   'https://script.google.com/macros/s/AKfycbxoX56duGxZu_9W_2TSRTlxHjKKee1wDPy_KfzouVPJ-jE944RDUlrqtfcLGEHusBJ9/exec'
 
-const rawDataSource = (import.meta.env.VITE_DATA_SOURCE || 'sheets').toLowerCase().trim()
-const rawScriptUrl = (import.meta.env.VITE_SCRIPT_URL || '').trim()
+const envObj = (typeof import.meta !== 'undefined' && import.meta.env) || (globalThis as any).process?.env || {}
+
+const rawDataSource = String(envObj.VITE_DATA_SOURCE || 'sheets').toLowerCase().trim()
+const rawScriptUrl = String(envObj.VITE_SCRIPT_URL || '').trim()
 
 // Если указан URL скрипта или режим sheets — используем URL скрипта
 const scriptUrl = rawScriptUrl || (rawDataSource === 'sheets' ? MASTER_SHEETS_SCRIPT_URL : '')

@@ -1661,7 +1661,7 @@ describe('Detailing Centers PWA — Full ТЗ Verification Suite', () => {
     localStorage.setItem(bookingsKey, JSON.stringify(existingBookings))
 
     const { dateObj } = getNextWorkingDate(2)
-    dateObj.setHours(16, 0, 0, 0)
+    dateObj.setHours(12, 0, 0, 0)
 
     const newBooking = await createBooking({
       companyId: DETAIL_LAB_ID,
