@@ -665,10 +665,12 @@ function commandDemosBuild() {
 
   // 2. Сборка React SPA ОДИН РАЗ
   console.log('\n🚀 2/3 Сборка единого приложения Vite в dist-demos...')
+  const defaultSlug = clientEntries[0]?.name || '303-detailing'
   const env = {
     ...process.env,
     VITE_BASE_PATH: '/',
     VITE_DATA_SOURCE: 'demo',
+    VITE_DEFAULT_COMPANY_SLUG: defaultSlug,
   }
 
   const viteRes = spawnSync(`pnpm exec vite build --outDir "${distDemosDir}" --emptyOutDir`, {
@@ -698,6 +700,21 @@ function commandDemosBuild() {
   // 4. Правила для Cloudflare Pages (SPA-маршрутизация, noindex, robots.txt)
   // SPA Rewrite: все запросы отдают index.html (Cloudflare Pages fallback)
   fs.writeFileSync(path.join(distDemosDir, '_redirects'), '/*  /index.html  200\n', 'utf-8')
+
+  // Копируем index.html в 404.html, чтобы Cloudflare Pages не показывал пустую страницу или ошибку
+  const indexHtmlPath = path.join(distDemosDir, 'index.html')
+  if (fs.existsSync(indexHtmlPath)) {
+    fs.copyFileSync(indexHtmlPath, path.join(distDemosDir, '404.html'))
+  }
+
+  // Создаем прямые статические папки для каждого клиента c/<slug>/index.html
+  // Чтобы Cloudflare Pages мгновенно отдавал 200 OK без редиректов при переходе по ссылке
+  for (const clientEntry of clientEntries) {
+    const slug = clientEntry.name
+    const clientRouteDir = path.join(distDemosDir, 'c', slug)
+    ensureDir(clientRouteDir)
+    fs.copyFileSync(indexHtmlPath, path.join(clientRouteDir, 'index.html'))
+  }
 
   // Заголовок запрета индексации поисковиками
   fs.writeFileSync(path.join(distDemosDir, '_headers'), '/*\n  X-Robots-Tag: noindex, nofollow\n', 'utf-8')

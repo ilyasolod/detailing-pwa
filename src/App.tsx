@@ -21,7 +21,7 @@ const queryClient = new QueryClient({
 })
 
 // Default company slug for single-tenant / primary studio root access
-const defaultCompanySlug = import.meta.env.VITE_DEFAULT_COMPANY_SLUG || 'detail-lab'
+const defaultCompanySlug = import.meta.env.VITE_DEFAULT_COMPANY_SLUG || '303-detailing'
 
 function RedirectToCompany() {
   const { slug } = useParams<{ slug: string }>()
