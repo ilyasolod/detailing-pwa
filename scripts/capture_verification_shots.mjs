@@ -41,12 +41,11 @@ server.listen(PORT, async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 
   const slugs = [
-    'ali-pdr-service',
-    'car-wash-department',
-    'detail-masters',
-    'detailing-centre-california',
-    'garage-detailing',
-    'cullinan-detailing-studio'
+    'Car%20Lion',
+    'car-lion',
+    'carlion',
+    'california-detailing',
+    'garage-detailing'
   ];
 
   for (const slug of slugs) {

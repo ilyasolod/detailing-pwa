@@ -61,6 +61,13 @@ export interface ClientJsonRecord {
   scriptUrl?: string
 }
 
+export function cleanSlugKey(str: string): string {
+  try {
+    str = decodeURIComponent(str)
+  } catch {}
+  return str.toLowerCase().replace(/[^a-z0-9а-яё]/gi, '')
+}
+
 // Кэш загруженных client.json для быстрого синхронного доступа к расписанию и слотам
 const clientDataMemoryCache = new Map<string, ClientJsonRecord>()
 
@@ -73,12 +80,67 @@ function populateClientRegistry(): void {
     for (const [filePath, mod] of Object.entries(eagerClients)) {
       const json = (mod?.default || mod) as ClientJsonRecord
       if (json && (json.slug || json.studioName)) {
-        const detectedSlug = json.slug || filePath.split('/').slice(-2)[0]
+        const folderSlug = filePath.split('/').slice(-2)[0] || ''
+        const detectedSlug = json.slug || folderSlug
         if (detectedSlug) {
-          clientDataMemoryCache.set(detectedSlug, json)
-          clientDataMemoryCache.set(detectedSlug.toLowerCase(), json)
-          const normalized = detectedSlug.toLowerCase().replace(/[^a-z0-9_-]+/g, '-')
-          clientDataMemoryCache.set(normalized, json)
+          const keysToRegister = new Set<string>([
+            detectedSlug,
+            detectedSlug.toLowerCase(),
+            folderSlug,
+            folderSlug.toLowerCase(),
+            cleanSlugKey(detectedSlug),
+            cleanSlugKey(folderSlug),
+            detectedSlug.toLowerCase().replace(/[^a-z0-9_-]+/g, '-'),
+            folderSlug.toLowerCase().replace(/[^a-z0-9_-]+/g, '-'),
+          ])
+
+          if (json.studioName) {
+            keysToRegister.add(json.studioName)
+            keysToRegister.add(json.studioName.toLowerCase())
+            keysToRegister.add(cleanSlugKey(json.studioName))
+            keysToRegister.add(json.studioName.toLowerCase().replace(/[^a-z0-9_-]+/g, '-'))
+            keysToRegister.add(json.studioName.toLowerCase().replace(/\s+/g, '-'))
+          }
+
+          // Special known studio aliases
+          const lower = detectedSlug.toLowerCase()
+          if (lower.includes('carlion') || lower.includes('car-lion')) {
+            keysToRegister.add('carlion')
+            keysToRegister.add('car-lion')
+            keysToRegister.add('car lion')
+            keysToRegister.add('carlion detailing')
+            keysToRegister.add('carlion-detailing')
+          }
+          if (lower.includes('california')) {
+            keysToRegister.add('california')
+            keysToRegister.add('california-detailing')
+            keysToRegister.add('california detailing')
+            keysToRegister.add('detailing-centre-california')
+          }
+          if (lower.includes('department') || lower.includes('car-wash')) {
+            keysToRegister.add('car-wash-department')
+            keysToRegister.add('car wash department')
+            keysToRegister.add('department')
+            keysToRegister.add('carwash')
+          }
+          if (lower.includes('ali-pdr')) {
+            keysToRegister.add('ali-pdr-service')
+            keysToRegister.add('ali-pdr')
+            keysToRegister.add('alipdr')
+            keysToRegister.add('ali pdr')
+          }
+          if (lower.includes('303')) {
+            keysToRegister.add('303')
+            keysToRegister.add('303-detailing')
+            keysToRegister.add('303 detailing')
+            keysToRegister.add('303detailing')
+          }
+
+          for (const key of keysToRegister) {
+            if (key) {
+              clientDataMemoryCache.set(key, json)
+            }
+          }
         }
       }
     }
@@ -219,19 +281,43 @@ export function formatCurrency(amount: number): string {
 /**
  * Получение всех публичных данных студии (название, контакты, услуги, график)
  */
-export async function getStudioData(slug = 'detail-lab'): Promise<CompanyPublicData | null> {
-  const normalizedSlug = slug.toLowerCase().replace(/[^a-z0-9_-]+/g, '-')
+export async function getStudioData(slug = '303-detailing'): Promise<CompanyPublicData | null> {
+  const decoded = decodeURIComponent(slug).trim()
+  const clean = cleanSlugKey(decoded)
+  const normalizedSlug = decoded.toLowerCase().replace(/[^a-z0-9_-]+/g, '-')
 
   // 1. ПРИОРИТЕТ #1: Проверяем Фабрику Клиентов (client.json)
-  // Сначала проверяем предзагруженный в память реестр клиентов из папки clients/
-  let clientJson = clientDataMemoryCache.get(slug) || clientDataMemoryCache.get(normalizedSlug)
+  let clientJson =
+    clientDataMemoryCache.get(slug) ||
+    clientDataMemoryCache.get(decoded) ||
+    clientDataMemoryCache.get(decoded.toLowerCase()) ||
+    clientDataMemoryCache.get(normalizedSlug) ||
+    clientDataMemoryCache.get(clean)
+
+  // Поиск по частичному совпадению в кэше
+  if (!clientJson && clean) {
+    for (const client of clientDataMemoryCache.values()) {
+      const cClean = cleanSlugKey(client.slug)
+      const nClean = cleanSlugKey(client.studioName)
+      if (
+        cClean === clean ||
+        nClean === clean ||
+        (clean.length >= 4 && (cClean.includes(clean) || clean.includes(cClean) || nClean.includes(clean) || clean.includes(nClean)))
+      ) {
+        clientJson = client
+        break
+      }
+    }
+  }
 
   // Если в памяти еще нет — пробуем загрузить динамически через fetch
   if (!clientJson) {
     try {
       const urlsToTry = [
         `/clients/${encodeURIComponent(slug)}/client.json`,
+        `/clients/${encodeURIComponent(decoded)}/client.json`,
         `/clients/${encodeURIComponent(normalizedSlug)}/client.json`,
+        `/clients/${encodeURIComponent(clean)}/client.json`,
       ]
       // В одиночной сборке в корне лежит /client.json
       if (slug === import.meta.env.VITE_DEFAULT_COMPANY_SLUG || slug === 'sheets-studio') {
@@ -246,6 +332,8 @@ export async function getStudioData(slug = 'detail-lab'): Promise<CompanyPublicD
               clientJson = fetched
               clientDataMemoryCache.set(slug, fetched)
               clientDataMemoryCache.set(fetched.slug, fetched)
+              clientDataMemoryCache.set(cleanSlugKey(fetched.slug), fetched)
+              if (fetched.studioName) clientDataMemoryCache.set(cleanSlugKey(fetched.studioName), fetched)
               break
             }
           }
@@ -268,7 +356,7 @@ export async function getStudioData(slug = 'detail-lab'): Promise<CompanyPublicD
       setRuntimeScriptUrl(clientJson.scriptUrl, 'sheets')
       try {
         const config = await fetchSheetsConfig()
-        const publicData = adaptSheetsConfigToPublicData(config, slug)
+        const publicData = adaptSheetsConfigToPublicData(config, clientJson.slug)
         if (clientJson.photos && clientJson.photos.length > 0) {
           publicData.gallery_photos = clientJson.photos.map((url, i) => ({
             id: `photo-${i + 1}`,
@@ -290,11 +378,11 @@ export async function getStudioData(slug = 'detail-lab'): Promise<CompanyPublicD
     }
 
     // Демо-режим клиента из Фабрики: возвращаем его личные данные, шапку и услуги
-    return adaptClientJsonToPublicData(clientJson, slug)
+    return adaptClientJsonToPublicData(clientJson, clientJson.slug)
   }
 
-  // 2. ПРИОРИТЕТ #2: Глобальный боевой режим Google Таблицы (VITE_DATA_SOURCE=sheets) — для мастер-шаблона Detail Lab
-  if (isSheetsMode()) {
+  // 2. ПРИОРИТЕТ #2: Глобальный боевой режим Google Таблицы (VITE_DATA_SOURCE=sheets) — ТОЛЬКО для мастер-шаблона Detail Lab
+  if (isSheetsMode() && (clean === 'detaillab' || clean === 'sheetsstudio' || !clean)) {
     try {
       const config = await fetchSheetsConfig()
       return adaptSheetsConfigToPublicData(config, slug)
@@ -304,8 +392,13 @@ export async function getStudioData(slug = 'detail-lab'): Promise<CompanyPublicD
     }
   }
 
-  // 3. ПРИОРИТЕТ #3: Стандартные встроенные демо-компании (detail-lab, auto-studio)
-  return getCompanyBySlugEngine(slug)
+  // 3. ПРИОРИТЕТ #3: Встроенные демо-компании ТОЛЬКО при явном запросе detail-lab / auto-studio
+  if (clean === 'detaillab' || clean === 'autostudio' || clean === 'primedetailing') {
+    return getCompanyBySlugEngine(slug)
+  }
+
+  // Честный 404 — студия не найдена (НИКОГДА не подменять чужие студии на Detail Lab!)
+  return null
 }
 
 /**

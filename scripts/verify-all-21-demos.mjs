@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
 
-const distDir = 'C:/Users/ilyas/Desktop/вайбкод/сайт+таб pwa/dist-demos';
+const distDir = path.resolve('dist-demos');
 const PORT = 4173;
 
 // MIME types
@@ -56,6 +56,7 @@ function createServer() {
 
 const ALL_SLUGS = [
   '303-detailing',
+  '303',
   '800carats-car-wash',
   'ak-detailing',
   'ali-pdr-service',
@@ -68,11 +69,15 @@ const ALL_SLUGS = [
   'car-flow-detailing',
   'car-wash-department',
   'carlion',
+  'car-lion',
+  'Car%20Lion',
   'ceramic-of-car',
   'comfort-lab',
   'cullinan-detailing-studio',
   'detail-masters',
   'detailing-centre-california',
+  'california-detailing',
+  'California%20Detailing',
   'dos-auto-detailing',
   'garage-detailing',
   'graf-detailing'
@@ -91,7 +96,7 @@ async function main() {
   const page = await context.newPage();
 
   const report = [];
-  const screenshotsDir = 'C:/Users/ilyas/Desktop/вайбкод/сайт+таб pwa/scratch/screenshots';
+  const screenshotsDir = path.resolve('scratch/screenshots');
   fs.mkdirSync(screenshotsDir, { recursive: true });
 
   console.log(`\n🔍 Начинаем сквозную проверку всех ${ALL_SLUGS.length} сайтов в браузере Playwright...\n`);

@@ -16,7 +16,9 @@
     "client:archive": "node scripts/client-factory.mjs archive",
     "clients:list": "node scripts/client-factory.mjs list",
     "demos:build": "node scripts/client-factory.mjs demos-build",
-    "demos:deploy": "npx wrangler pages deploy dist-demos --project-name=detailing-demos --branch=main",
+    "demos:deploy": "npx wrangler pages deploy dist-demos --project-name=detdemo --branch=main",
+    "demos:deploy:detdemo": "npx wrangler pages deploy dist-demos --project-name=detdemo --branch=main",
+    "demos:deploy:detailing-demos": "npx wrangler pages deploy dist-demos --project-name=detailing-demos --branch=main",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run"

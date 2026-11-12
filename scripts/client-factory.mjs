@@ -708,12 +708,60 @@ function commandDemosBuild() {
   }
 
   // Создаем прямые статические папки для каждого клиента c/<slug>/index.html
-  // Чтобы Cloudflare Pages мгновенно отдавал 200 OK без редиректов при переходе по ссылке
+  // и всех его алиасов, чтобы Cloudflare Pages мгновенно отдавал 200 OK без редиректов
   for (const clientEntry of clientEntries) {
     const slug = clientEntry.name
-    const clientRouteDir = path.join(distDemosDir, 'c', slug)
-    ensureDir(clientRouteDir)
-    fs.copyFileSync(indexHtmlPath, path.join(clientRouteDir, 'index.html'))
+    const aliases = new Set([slug, slug.toLowerCase()])
+
+    const cJsonPath = path.join(clientsDir, slug, 'client.json')
+    if (fs.existsSync(cJsonPath)) {
+      try {
+        const cJson = JSON.parse(fs.readFileSync(cJsonPath, 'utf-8'))
+        if (cJson.slug) {
+          aliases.add(cJson.slug)
+          aliases.add(cJson.slug.toLowerCase())
+        }
+        if (cJson.studioName) {
+          aliases.add(cJson.studioName)
+          aliases.add(cJson.studioName.toLowerCase())
+          aliases.add(cJson.studioName.toLowerCase().replace(/\s+/g, '-'))
+          aliases.add(cJson.studioName.toLowerCase().replace(/[^a-z0-9_-]+/g, '-'))
+        }
+      } catch {}
+    }
+
+    // Известные варианты названий
+    if (slug.includes('carlion') || slug.includes('car-lion')) {
+      aliases.add('carlion')
+      aliases.add('car-lion')
+      aliases.add('Car Lion')
+      aliases.add('Car-Lion')
+      aliases.add('carlion-detailing')
+    }
+    if (slug.includes('california')) {
+      aliases.add('california')
+      aliases.add('california-detailing')
+      aliases.add('California Detailing')
+      aliases.add('detailing-centre-california')
+    }
+    if (slug.includes('department') || slug.includes('car-wash')) {
+      aliases.add('car-wash-department')
+      aliases.add('Car Wash Department')
+      aliases.add('department')
+      aliases.add('carwash')
+    }
+    if (slug.includes('303')) {
+      aliases.add('303')
+      aliases.add('303-detailing')
+      aliases.add('303 Detailing')
+    }
+
+    for (const alias of aliases) {
+      if (!alias) continue
+      const clientRouteDir = path.join(distDemosDir, 'c', alias)
+      ensureDir(clientRouteDir)
+      fs.copyFileSync(indexHtmlPath, path.join(clientRouteDir, 'index.html'))
+    }
   }
 
   // Заголовок запрета индексации поисковиками
