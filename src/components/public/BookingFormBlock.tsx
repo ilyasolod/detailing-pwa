@@ -1,87 +1,120 @@
-import React, { useState, useEffect } from 'react'
-import type { Company, Service, AvailableSlot, Booking } from '../../types/database'
+import React, { useState, useId } from 'react'
+import type { Company, Service, Booking } from '../../types/database'
+import { submitBooking, buildWhatsAppLink } from '../../lib/data-provider'
+import { BODY_OPTIONS, calculateServicePrice, type BodyType } from './ServicesBlock'
 import {
-  Clock,
   WhatsappLogo,
-  ArrowCounterClockwise,
   WarningCircle,
   CheckCircle,
+  SunHorizon,
+  Sun,
+  Moon,
 } from '@phosphor-icons/react'
-import { formatDurationHuman } from '../../lib/detailing-engine'
-import {
-  getAvailableSlots,
-  submitBooking,
-  buildWhatsAppLink,
-} from '../../lib/data-provider'
+
+export interface TimeInterval {
+  id: 'morning' | 'day' | 'evening'
+  title: string
+  timeRange: string
+  timeStr: string // e.g. "09:00"
+  icon: React.ReactNode
+}
+
+export const TIME_INTERVALS: TimeInterval[] = [
+  {
+    id: 'morning',
+    title: 'Утро',
+    timeRange: '09:00 – 12:00',
+    timeStr: '09:00',
+    icon: <SunHorizon size={20} className="text-amber-400" />,
+  },
+  {
+    id: 'day',
+    title: 'День',
+    timeRange: '12:00 – 16:00',
+    timeStr: '12:00',
+    icon: <Sun size={20} className="text-yellow-400" />,
+  },
+  {
+    id: 'evening',
+    title: 'Вечер',
+    timeRange: '16:00 – 20:00',
+    timeStr: '16:00',
+    icon: <Moon size={20} className="text-indigo-400" />,
+  },
+]
 
 interface BookingFormBlockProps {
   company: Company
   services: Service[]
   selectedServiceIds: string[]
+  selectedBodyType?: BodyType
   onBookingCreated: (booking: Booking) => void
   brandColor?: string
-}
-
-// Generate the upcoming calendar days
-function getUpcomingDays(count = 14): Array<{ dateStr: string; label: string; weekdayName: string; dayNum: string }> {
-  const days: Array<{ dateStr: string; label: string; weekdayName: string; dayNum: string }> = []
-  const now = new Date()
-
-  const weekdayNames = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб']
-  const monthNames = [
-    'янв', 'фев', 'мар', 'апр', 'май', 'июн',
-    'июл', 'авг', 'сен', 'окт', 'ноя', 'дек',
-  ]
-
-  for (let i = 0; i < count; i++) {
-    const d = new Date(now)
-    d.setDate(d.getDate() + i)
-
-    const year = d.getFullYear()
-    const month = String(d.getMonth() + 1).padStart(2, '0')
-    const day = String(d.getDate()).padStart(2, '0')
-    const dateStr = `${year}-${month}-${day}`
-
-    let label = `${d.getDate()} ${monthNames[d.getMonth()]}`
-    if (i === 0) label = 'Сегодня'
-    if (i === 1) label = 'Завтра'
-
-    days.push({
-      dateStr,
-      label,
-      weekdayName: weekdayNames[d.getDay()] ?? 'Пн',
-      dayNum: day,
-    })
-  }
-
-  return days
 }
 
 export const BookingFormBlock: React.FC<BookingFormBlockProps> = ({
   company,
   services,
   selectedServiceIds,
+  selectedBodyType = 'sedan',
   onBookingCreated,
-  brandColor = 'var(--accent, #F4F4F2)',
 }) => {
-  const maxDays = (company as any).max_days_ahead || 14
-  const upcomingDays = getUpcomingDays(Math.min(Math.max(Number(maxDays) || 14, 1), 60))
-  const [selectedDate, setSelectedDate] = useState<string>(upcomingDays[0]?.dateStr ?? '')
-  const [slots, setSlots] = useState<AvailableSlot[]>([])
-  const [slotsCustomMessage, setSlotsCustomMessage] = useState<string | null>(null)
-  const [selectedSlot, setSelectedSlot] = useState<AvailableSlot | null>(null)
-  const [loadingSlots, setLoadingSlots] = useState<boolean>(false)
-  const [slotsError, setSlotsError] = useState<string | null>(null)
-  const [slotsRetryCount, setSlotsRetryCount] = useState<number>(0)
+  const formUid = useId()
 
-  // Customer vehicle & contact inputs
+  // Generate the next 14 calendar days
+  const upcomingDays = React.useMemo(() => {
+    const days: Array<{
+      dateStr: string
+      dayNum: string
+      weekdayName: string
+      label: string
+    }> = []
+
+    const weekdayShort = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб']
+    const monthNames = [
+      'янв', 'фев', 'мар', 'апр', 'май', 'июн',
+      'июл', 'авг', 'сен', 'окт', 'ноя', 'дек',
+    ]
+
+    const today = new Date()
+    for (let i = 0; i < 14; i++) {
+      const d = new Date(today)
+      d.setDate(today.getDate() + i)
+
+      const year = d.getFullYear()
+      const month = String(d.getMonth() + 1).padStart(2, '0')
+      const day = String(d.getDate()).padStart(2, '0')
+      const dateStr = `${year}-${month}-${day}`
+
+      let label = `${d.getDate()} ${monthNames[d.getMonth()]}`
+      if (i === 0) label = 'Сегодня'
+      else if (i === 1) label = 'Завтра'
+
+      days.push({
+        dateStr,
+        dayNum: String(d.getDate()),
+        weekdayName: weekdayShort[d.getDay()] || '',
+        label,
+      })
+    }
+    return days
+  }, [])
+
+  // Selected date & interval state
+  const [selectedDate, setSelectedDate] = useState<string>(
+    upcomingDays[0]?.dateStr || new Date().toISOString().slice(0, 10)
+  )
+  const [selectedIntervalId, setSelectedIntervalId] = useState<'morning' | 'day' | 'evening'>('day')
+
+  // Client inputs
   const [clientName, setClientName] = useState<string>('')
   const [clientPhone, setClientPhone] = useState<string>('+7 ')
   const [carMake, setCarMake] = useState<string>('')
   const [carModel, setCarModel] = useState<string>('')
-  const [website, setWebsite] = useState<string>('') // Honeypot-поле защиты от спама
+  const [website, setWebsite] = useState<string>('') // Honeypot anti-spam
 
-  // Submission state
+  // Validation & highlight state
+  const [highlightField, setHighlightField] = useState<'name' | 'phone' | null>(null)
   const [submitting, setSubmitting] = useState<boolean>(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() =>
@@ -90,80 +123,20 @@ export const BookingFormBlock: React.FC<BookingFormBlockProps> = ({
       : 'bkey-' + Math.random().toString(36).slice(2)
   )
 
-  const selectedServices = services.filter((s) => selectedServiceIds.includes(s.id))
-  const isSumMode = company.duration_calculation_mode === 'sum'
-  const totalPrice = selectedServices.reduce((sum, s) => sum + s.price_from, 0)
-  const totalDuration = isSumMode
-    ? selectedServices.reduce((sum, s) => sum + s.duration_minutes, 0)
-    : (selectedServices.length ? Math.max(...selectedServices.map((s) => s.duration_minutes)) : 0)
+  const currentBody = BODY_OPTIONS.find((b) => b.id === selectedBodyType) || BODY_OPTIONS[0]!
+  const multiplier = currentBody.multiplier
 
-  // Validation flags
+  const selectedServices = services.filter((s) => selectedServiceIds.includes(s.id))
+  const totalPrice = selectedServices.reduce(
+    (sum, s) => sum + calculateServicePrice(s.price_from, multiplier),
+    0
+  )
+
+  // Validation flags (Name & Phone are required for WhatsApp booking)
   const hasServices = selectedServices.length > 0
-  const hasSlot = selectedSlot !== null
   const hasName = clientName.trim().length > 0
   const hasPhone = clientPhone.replace(/\D/g, '').length >= 11
-  const hasCar = carMake.trim().length > 0 && carModel.trim().length > 0
-  const isFormComplete = hasServices && hasSlot && hasName && hasPhone && hasCar
-
-  // Human-readable missing requirement helper
-  const getMissingRequirementText = (): string | null => {
-    if (!hasServices) return 'Выберите хотя бы одну услугу в прайс-листе выше'
-    if (!hasSlot) return 'Выберите удобное время в сетке слотов'
-    if (!hasName) return 'Укажите ваше имя'
-    if (!hasPhone) return 'Укажите номер телефона WhatsApp (+7...)'
-    if (!hasCar) return 'Укажите марку и модель автомобиля'
-    return null
-  }
-
-  // Fetch free slots when selected services or date changes
-  useEffect(() => {
-    let isCurrent = true
-    if (!selectedServiceIds.length) {
-      setSlots([])
-      setSelectedSlot(null)
-      setSlotsError(null)
-      return
-    }
-
-    setLoadingSlots(true)
-    setSelectedSlot(null)
-    setSlotsError(null)
-
-    getAvailableSlots(company.id, selectedServiceIds, selectedDate)
-      .then((data) => {
-        if (isCurrent) {
-          setSlots(data)
-          setSlotsCustomMessage((data as any).message || null)
-          setSlotsError(null)
-          if (data.length > 0 && data[0]) {
-            setSelectedSlot(data[0])
-          }
-        }
-      })
-      .catch((err) => {
-        if (isCurrent) {
-          setSlots([])
-          setSlotsCustomMessage(null)
-          setSelectedSlot(null)
-          setSlotsError(
-            err instanceof Error
-              ? err.message
-              : 'Не удалось загрузить доступные интервалы с сервера.'
-          )
-        }
-      })
-      .finally(() => {
-        if (isCurrent) setLoadingSlots(false)
-      })
-
-    return () => {
-      isCurrent = false
-    }
-  }, [company.id, selectedServiceIds, selectedDate, slotsRetryCount])
-
-  const handleRetrySlots = () => {
-    setSlotsRetryCount((c) => c + 1)
-  }
+  const isFormComplete = hasServices && hasName && hasPhone
 
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     let val = e.target.value
@@ -171,53 +144,58 @@ export const BookingFormBlock: React.FC<BookingFormBlockProps> = ({
     setClientPhone(val)
   }
 
+  // Intercept click on disabled button to focus and shake empty field
+  const handleButtonClick = (e: React.MouseEvent) => {
+    if (!isFormComplete) {
+      e.preventDefault()
+      if (!hasServices) {
+        setFormError('Пожалуйста, выберите хотя бы одну услугу в каталоге выше')
+        document.getElementById('services-section')?.scrollIntoView({ behavior: 'smooth' })
+        return
+      }
+      if (!hasName) {
+        setHighlightField('name')
+        const el = document.getElementById(`client-name-${formUid}`)
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        el?.focus()
+        setTimeout(() => setHighlightField(null), 1400)
+        return
+      }
+      if (!hasPhone) {
+        setHighlightField('phone')
+        const el = document.getElementById(`client-phone-${formUid}`)
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        el?.focus()
+        setTimeout(() => setHighlightField(null), 1400)
+        return
+      }
+    }
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (submitting) return
+    if (!isFormComplete || submitting) return
     setFormError(null)
 
-    if (!selectedServiceIds.length) {
-      setFormError('Пожалуйста, выберите хотя бы одну услугу в каталоге выше')
-      document.getElementById('services-section')?.scrollIntoView({ behavior: 'smooth' })
-      return
-    }
-
-    if (!selectedSlot) {
-      setFormError('Пожалуйста, выберите свободное время')
-      return
-    }
-
-    if (!clientName.trim()) {
-      setFormError('Пожалуйста, укажите ваше имя')
-      return
-    }
-
-    const cleanDigits = clientPhone.replace(/\D/g, '')
-    if (cleanDigits.length < 11) {
-      setFormError('Пожалуйста, укажите корректный номер телефона (например, +7 707 123 45 67)')
-      return
-    }
-
-    if (!carMake.trim() || !carModel.trim()) {
-      setFormError('Пожалуйста, укажите марку и модель автомобиля')
-      return
-    }
+    const interval = TIME_INTERVALS.find((i) => i.id === selectedIntervalId) || TIME_INTERVALS[1]!
+    const startsAt = `${selectedDate}T${interval.timeStr}:00.000+05:00`
 
     setSubmitting(true)
     try {
       const booking = await submitBooking({
         companyId: company.id,
         serviceIds: selectedServiceIds,
-        clientName,
-        clientPhone,
-        carMake,
-        carModel,
-        startsAt: selectedSlot.starts_at,
+        clientName: clientName.trim(),
+        clientPhone: clientPhone.trim(),
+        carMake: carMake.trim() || 'Авто',
+        carModel: carModel.trim() || currentBody.shortLabel,
+        startsAt,
         website,
         idempotencyKey,
+        comment: `Интервал: ${interval.title} (${interval.timeRange}) • Кузов: ${currentBody.label}`,
       })
 
-      // Generate a fresh idempotency key for any future booking attempts
+      // Generate a fresh idempotency key
       setIdempotencyKey(
         typeof crypto !== 'undefined' && crypto.randomUUID
           ? crypto.randomUUID()
@@ -227,10 +205,14 @@ export const BookingFormBlock: React.FC<BookingFormBlockProps> = ({
       // 1. Show confirmation modal in the app
       onBookingCreated(booking)
 
-      // 2. Build WhatsApp link with complete reservation details
-      const waUrl = buildWhatsAppLink(company, booking)
+      // 2. Build WhatsApp link with complete receipt details
+      const waUrl = buildWhatsAppLink(company, booking, {
+        bodyTypeName: currentBody.label,
+        intervalName: `${interval.title} (${interval.timeRange})`,
+        customTotal: totalPrice,
+      })
 
-      // 3. Open WhatsApp: on Mobile redirect; on Desktop open in new tab
+      // 3. Open WhatsApp
       const isMobile =
         typeof navigator !== 'undefined' &&
         /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
@@ -241,27 +223,22 @@ export const BookingFormBlock: React.FC<BookingFormBlockProps> = ({
         try {
           window.open(waUrl, '_blank', 'noopener,noreferrer')
         } catch {
-          // Modal will have direct button
+          // Modal has direct fallback
         }
       }
     } catch (err: unknown) {
-      const rawMessage = err instanceof Error ? err.message : ''
-      if (
-        rawMessage.includes('только что было зарезервировано') ||
-        rawMessage.includes('уже занято') ||
-        rawMessage.includes('занято')
-      ) {
-        setFormError('Это время только что было занято другим клиентом. Пожалуйста, выберите другое время в списке.')
-        handleRetrySlots()
-      } else {
-        setFormError(rawMessage || 'Ошибка при сохранении заявки. Попробуйте еще раз.')
-      }
+      setFormError(
+        err instanceof Error
+          ? err.message
+          : 'Ошибка при сохранении заявки. Попробуйте еще раз.'
+      )
     } finally {
       setSubmitting(false)
     }
   }
 
-  const missingText = getMissingRequirementText()
+  const selectedInterval =
+    TIME_INTERVALS.find((i) => i.id === selectedIntervalId) || TIME_INTERVALS[1]!
 
   return (
     <section id="booking-section" className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
@@ -280,8 +257,8 @@ export const BookingFormBlock: React.FC<BookingFormBlockProps> = ({
       </div>
 
       {/* Selected Services Summary Strip */}
-      <div className="mt-6 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div className="mt-6 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 sm:p-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="font-mono-tag text-xs text-zinc-400">
               Выбранный комплекс ({selectedServices.length}):
@@ -294,9 +271,9 @@ export const BookingFormBlock: React.FC<BookingFormBlockProps> = ({
           </div>
 
           <div className="flex items-baseline gap-2 font-mono-tag">
-            <span className="text-xs text-zinc-400">~{formatDurationHuman(totalDuration)}</span>
-            <span className="text-zinc-600">/</span>
-            <span className="text-base font-bold text-white">
+            <span className="text-xs text-zinc-400">{currentBody.shortLabel}</span>
+            <span className="text-zinc-600">•</span>
+            <span className="text-base sm:text-lg font-bold text-white">
               от {totalPrice.toLocaleString('ru-RU')} ₸
             </span>
           </div>
@@ -331,13 +308,21 @@ export const BookingFormBlock: React.FC<BookingFormBlockProps> = ({
                       : 'border-white/[0.08] bg-white/[0.02] text-zinc-300 hover:border-white/20 hover:bg-white/[0.04]'
                   }`}
                 >
-                  <span className={`text-[11px] font-mono-tag ${isSelected ? 'text-black/70' : 'text-zinc-500'}`}>
+                  <span
+                    className={`text-[11px] font-mono-tag ${
+                      isSelected ? 'text-black/70' : 'text-zinc-500'
+                    }`}
+                  >
                     {day.weekdayName}
                   </span>
                   <span className="text-base font-mono-tag font-bold leading-tight mt-0.5">
                     {day.dayNum}
                   </span>
-                  <span className={`text-[10px] mt-0.5 font-medium ${isSelected ? 'text-black/80' : 'text-zinc-400'}`}>
+                  <span
+                    className={`text-[10px] mt-0.5 font-medium ${
+                      isSelected ? 'text-black/80' : 'text-zinc-400'
+                    }`}
+                  >
                     {day.label}
                   </span>
                 </button>
@@ -346,80 +331,53 @@ export const BookingFormBlock: React.FC<BookingFormBlockProps> = ({
           </div>
         </div>
 
-        {/* 2. Time Slots Grid */}
+        {/* 2. Time Intervals Cards (Point 5: Утро, День, Вечер) */}
         <div>
-          <div className="flex items-center justify-between mb-3">
-            <label className="block text-xs font-mono-tag font-semibold uppercase tracking-wider text-zinc-400">
-              2. Доступное время (длительность ~{formatDurationHuman(totalDuration)})
-            </label>
+          <label className="block text-xs font-mono-tag font-semibold uppercase tracking-wider text-zinc-400 mb-3">
+            2. Выберите удобное время для визита / осмотра
+          </label>
 
-            {loadingSlots && (
-              <span className="font-mono-tag text-xs text-zinc-400 animate-pulse">
-                Проверка слотов...
-              </span>
-            )}
-          </div>
+          <div
+            role="radiogroup"
+            aria-label="Выбор интервала времени визита"
+            className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+          >
+            {TIME_INTERVALS.map((interval) => {
+              const isSelected = selectedIntervalId === interval.id
+              return (
+                <button
+                  key={interval.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  onClick={() => setSelectedIntervalId(interval.id)}
+                  className={`flex items-center sm:flex-col justify-between sm:justify-center gap-3 p-4 rounded-xl border transition-all duration-200 cursor-pointer focus:outline-none text-left sm:text-center ${
+                    isSelected
+                      ? 'border-white bg-white text-black shadow-lg shadow-white/10'
+                      : 'border-white/[0.08] bg-white/[0.02] text-zinc-300 hover:border-white/20 hover:bg-white/[0.05]'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 sm:flex-col">
+                    <span className="text-xl">{interval.icon}</span>
+                    <span className="font-bold text-sm sm:text-base leading-tight">
+                      {interval.title}
+                    </span>
+                  </div>
 
-          {/* Skeletons on loading */}
-          {loadingSlots ? (
-            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
-              {[...Array(8)].map((_, i) => (
-                <div
-                  key={i}
-                  className="h-12 rounded-lg border border-white/[0.06] bg-white/[0.03] animate-pulse"
-                />
-              ))}
-            </div>
-          ) : slotsError ? (
-            /* Error state with retry */
-            <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-center">
-              <WarningCircle size={24} className="mx-auto text-red-400 mb-2" />
-              <p className="text-xs text-red-200">{slotsError}</p>
-              <button
-                type="button"
-                onClick={handleRetrySlots}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/20 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-500/30 cursor-pointer"
-              >
-                <ArrowCounterClockwise size={14} />
-                <span>Повторить запрос</span>
-              </button>
-            </div>
-          ) : slots.length === 0 ? (
-            /* Closed / Empty day state */
-            <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-6 text-center text-zinc-400">
-              <Clock size={24} className="mx-auto text-zinc-500 mb-2" />
-              <p className="text-sm font-semibold text-zinc-300">
-                {slotsCustomMessage || 'На выбранную дату нет свободных интервалов'}
-              </p>
-              <p className="mt-1 text-xs text-zinc-500">
-                Пожалуйста, выберите другой день в календаре выше
-              </p>
-            </div>
-          ) : (
-            /* Normal slots grid */
-            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
-              {slots.map((slot) => {
-                const isSelected = selectedSlot?.starts_at === slot.starts_at
-                return (
-                  <button
-                    key={slot.starts_at}
-                    type="button"
-                    onClick={() => setSelectedSlot(slot)}
-                    className={`flex h-12 items-center justify-center rounded-lg border font-mono-tag text-sm font-semibold transition-all cursor-pointer focus:outline-none ${
-                      isSelected
-                        ? 'border-white bg-white text-black font-bold shadow-md'
-                        : 'border-white/[0.08] bg-white/[0.02] text-zinc-200 hover:border-white/20 hover:bg-white/[0.05]'
+                  <span
+                    className={`font-mono-tag text-xs font-semibold ${
+                      isSelected ? 'text-black/80' : 'text-zinc-400'
                     }`}
                   >
-                    {slot.formatted_time || (slot as any).start_time || slot.starts_at.slice(11, 16)}
-                  </button>
-                )
-              })}
-            </div>
-          )}
+                    {interval.timeRange}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
         </div>
 
-        {/* 3. Contact & Vehicle Fields (With labels ABOVE inputs!) */}
+        {/* 3. Contact & Vehicle Fields */}
         <div className="space-y-4 pt-2">
           <label className="block text-xs font-mono-tag font-semibold uppercase tracking-wider text-zinc-400">
             3. Данные клиента и автомобиля
@@ -428,28 +386,38 @@ export const BookingFormBlock: React.FC<BookingFormBlockProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Name */}
             <div>
-              <label htmlFor="client-name" className="block text-xs font-medium text-zinc-300 mb-1.5">
+              <label
+                htmlFor={`client-name-${formUid}`}
+                className="block text-xs font-medium text-zinc-300 mb-1.5"
+              >
                 Ваше имя <span className="text-zinc-500">*</span>
               </label>
               <input
-                id="client-name"
+                id={`client-name-${formUid}`}
                 type="text"
                 autoComplete="name"
                 required
                 value={clientName}
                 onChange={(e) => setClientName(e.target.value)}
                 placeholder="Как к вам обращаться"
-                className="w-full h-12 rounded-lg border border-white/[0.12] bg-[#141619] px-3.5 text-white text-[16px] outline-none transition-colors focus:border-white/40"
+                className={`w-full h-12 rounded-xl border bg-[#141619] px-3.5 text-white text-[16px] outline-none transition-all ${
+                  highlightField === 'name'
+                    ? 'border-amber-400 ring-2 ring-amber-400/50 animate-pulse'
+                    : 'border-white/[0.12] focus:border-white/40'
+                }`}
               />
             </div>
 
             {/* Phone */}
             <div>
-              <label htmlFor="client-phone" className="block text-xs font-medium text-zinc-300 mb-1.5">
+              <label
+                htmlFor={`client-phone-${formUid}`}
+                className="block text-xs font-medium text-zinc-300 mb-1.5"
+              >
                 Телефон WhatsApp <span className="text-zinc-500">*</span>
               </label>
               <input
-                id="client-phone"
+                id={`client-phone-${formUid}`}
                 type="tel"
                 inputMode="tel"
                 autoComplete="tel"
@@ -457,39 +425,47 @@ export const BookingFormBlock: React.FC<BookingFormBlockProps> = ({
                 value={clientPhone}
                 onChange={handlePhoneChange}
                 placeholder="+7 (___) ___-__-__"
-                className="w-full h-12 rounded-lg border border-white/[0.12] bg-[#141619] px-3.5 font-mono-tag text-white text-[16px] outline-none transition-colors focus:border-white/40"
+                className={`w-full h-12 rounded-xl border bg-[#141619] px-3.5 font-mono-tag text-white text-[16px] outline-none transition-all ${
+                  highlightField === 'phone'
+                    ? 'border-amber-400 ring-2 ring-amber-400/50 animate-pulse'
+                    : 'border-white/[0.12] focus:border-white/40'
+                }`}
               />
             </div>
 
             {/* Car Make */}
             <div>
-              <label htmlFor="car-make" className="block text-xs font-medium text-zinc-300 mb-1.5">
-                Марка авто <span className="text-zinc-500">*</span>
+              <label
+                htmlFor={`car-make-${formUid}`}
+                className="block text-xs font-medium text-zinc-300 mb-1.5"
+              >
+                Марка авто <span className="text-zinc-500">(опционально)</span>
               </label>
               <input
-                id="car-make"
+                id={`car-make-${formUid}`}
                 type="text"
-                required
                 value={carMake}
                 onChange={(e) => setCarMake(e.target.value)}
                 placeholder="Например: BMW, Toyota, Porsche"
-                className="w-full h-12 rounded-lg border border-white/[0.12] bg-[#141619] px-3.5 text-white text-[16px] outline-none transition-colors focus:border-white/40"
+                className="w-full h-12 rounded-xl border border-white/[0.12] bg-[#141619] px-3.5 text-white text-[16px] outline-none transition-colors focus:border-white/40"
               />
             </div>
 
             {/* Car Model */}
             <div>
-              <label htmlFor="car-model" className="block text-xs font-medium text-zinc-300 mb-1.5">
-                Модель авто <span className="text-zinc-500">*</span>
+              <label
+                htmlFor={`car-model-${formUid}`}
+                className="block text-xs font-medium text-zinc-300 mb-1.5"
+              >
+                Модель авто <span className="text-zinc-500">(опционально)</span>
               </label>
               <input
-                id="car-model"
+                id={`car-model-${formUid}`}
                 type="text"
-                required
                 value={carModel}
                 onChange={(e) => setCarModel(e.target.value)}
                 placeholder="Например: X5, Camry, Cayenne"
-                className="w-full h-12 rounded-lg border border-white/[0.12] bg-[#141619] px-3.5 text-white text-[16px] outline-none transition-colors focus:border-white/40"
+                className="w-full h-12 rounded-xl border border-white/[0.12] bg-[#141619] px-3.5 text-white text-[16px] outline-none transition-colors focus:border-white/40"
               />
             </div>
           </div>
@@ -515,38 +491,38 @@ export const BookingFormBlock: React.FC<BookingFormBlockProps> = ({
           </div>
         )}
 
-        {/* 4. Action Button with Helper text */}
+        {/* 4. Action Button (Point 4: Smart Disabled vs Active UX) */}
         <div className="pt-2">
           <button
             type="submit"
-            disabled={!isFormComplete || submitting}
-            className={`flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-xl px-6 text-base font-bold shadow-md transition-all ${
+            onClick={handleButtonClick}
+            disabled={submitting}
+            className={`flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-xl px-6 text-sm sm:text-base font-bold shadow-lg transition-all duration-200 cursor-pointer ${
               isFormComplete && !submitting
-                ? 'hover:brightness-110 active:scale-[0.99] cursor-pointer'
-                : 'opacity-40 cursor-not-allowed bg-zinc-800 text-zinc-400'
+                ? 'bg-[#25D366] text-[#0C0D0E] hover:brightness-105 active:scale-[0.99] shadow-emerald-500/20'
+                : 'bg-zinc-800/80 border border-white/10 text-zinc-400 hover:border-white/25 hover:text-zinc-200'
             }`}
-            style={{
-              backgroundColor: isFormComplete && !submitting ? brandColor : undefined,
-              color: isFormComplete && !submitting ? 'var(--accent-text, #0C0D0E)' : undefined,
-            }}
           >
-            <WhatsappLogo size={22} weight="fill" />
+            <WhatsappLogo
+              size={22}
+              weight="fill"
+              className={isFormComplete ? 'text-[#0C0D0E]' : 'text-zinc-500'}
+            />
             <span>
-              {submitting ? 'Оформление записи...' : 'Записаться через WhatsApp'}
+              {submitting
+                ? 'Оформление записи...'
+                : isFormComplete
+                ? 'Записаться через WhatsApp →'
+                : 'Введите имя и телефон для записи через WhatsApp'}
             </span>
           </button>
 
-          {/* Helper hint explaining what remains to be filled */}
-          {!isFormComplete && missingText && (
-            <p className="mt-2 text-center text-xs text-zinc-400">
-              Подсказка: {missingText}
-            </p>
-          )}
-
           {isFormComplete && (
-            <p className="mt-2 text-center text-[11px] text-zinc-500 flex items-center justify-center gap-1">
-              <CheckCircle size={13} className="text-emerald-400" />
-              <span>После нажатия откроется диалог в WhatsApp с готовым текстом брони</span>
+            <p className="mt-2.5 text-center text-[11px] text-zinc-400 flex items-center justify-center gap-1.5 font-mono-tag">
+              <CheckCircle size={14} className="text-emerald-400" />
+              <span>
+                {selectedDate} • {selectedInterval.title} • Откроется диалог в WhatsApp с расчетом
+              </span>
             </p>
           )}
         </div>

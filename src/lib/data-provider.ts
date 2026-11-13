@@ -606,41 +606,54 @@ export async function submitBooking(params: SubmitBookingParams): Promise<Bookin
   })
 }
 
+export interface WhatsAppLinkOptions {
+  bodyTypeName?: string
+  intervalName?: string
+  customTotal?: number
+}
+
 /**
- * Построение ссылки на диалог в WhatsApp с готовым текстом заявки
+ * Построение ссылки на диалог в WhatsApp со структурированным чеком записи
  */
-export function buildWhatsAppLink(company: Company, booking: Booking): string {
+export function buildWhatsAppLink(
+  company: Company,
+  booking: Booking,
+  options?: WhatsAppLinkOptions
+): string {
   const phoneDigits = normalizeWhatsAppNumber(company.whatsapp_number)
 
   const dateObj = new Date(booking.starts_at)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const dateStr = `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}`
-  const startTimeStr = `${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}`
-
-  const endDateObj = new Date(booking.ends_at)
-  const endTimeStr = `${pad(endDateObj.getHours())}:${pad(endDateObj.getMinutes())}`
-
-  const servicesList = (booking.services_snapshot || [])
-    .map((s) => s.name)
-    .join(', ')
+  const monthNamesRu = [
+    'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
+    'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
+  ]
+  const dateFormatted = `${dateObj.getDate()} ${monthNamesRu[dateObj.getMonth()]} ${dateObj.getFullYear()}`
 
   const carInfo = `${booking.car_make} ${booking.car_model}`.trim() || 'Автомобиль'
+  const bodyType = options?.bodyTypeName || 'Седан / Купе'
+  const interval = options?.intervalName || 'День (12:00 – 16:00)'
+
+  const servicesList = (booking.services_snapshot || [])
+    .map((s, idx) => `${idx + 1}. ${s.name} — ${formatCurrency(s.price_from)}`)
+    .join('\n')
+
+  const totalSum = options?.customTotal || booking.total_price_from
 
   const messageLines = [
-    `Здравствуйте, ${company.name}! 👋`,
+    `Здравствуйте! Хочу записаться в ${company.name}:`,
     ``,
-    `Хочу подтвердить запись на детейлинг:`,
-    `• Номер заявки: ${booking.public_code || booking.id}`,
-    `• Дата: ${dateStr}`,
-    `• Время: с ${startTimeStr} до ${endTimeStr}`,
-    `• Автомобиль: ${carInfo}`,
-    `• Услуги: ${servicesList}`,
-    `• Примерная сумма: ${formatCurrency(booking.total_price_from)}`,
+    `🚗 Автомобиль: ${carInfo}`,
+    `📐 Кузов: ${bodyType}`,
     ``,
-    `Мое имя: ${booking.client_name}`,
-    `Телефон: +${booking.client_phone}`,
+    `📋 Выбранные услуги:`,
+    servicesList || 'Консультация и осмотр',
     ``,
-    `Подскажите, бронь подтверждена?`,
+    `💰 Предварительно от: ${formatCurrency(totalSum)}`,
+    `📅 Желаемая дата: ${dateFormatted}`,
+    `⏰ Интервал: ${interval}`,
+    ``,
+    `👤 Клиент: ${booking.client_name}`,
+    `📞 Телефон: ${booking.client_phone}`,
   ]
 
   const text = encodeURIComponent(messageLines.join('\n'))

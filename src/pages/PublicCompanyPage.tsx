@@ -6,7 +6,7 @@ import { getCompanyCssVariables } from '../lib/theme'
 import { PublicHeader } from '../components/public/PublicHeader'
 import { HeroBlock } from '../components/public/HeroBlock'
 import { PortfolioBlock } from '../components/public/PortfolioBlock'
-import { ServicesBlock } from '../components/public/ServicesBlock'
+import { ServicesBlock, type BodyType } from '../components/public/ServicesBlock'
 import { BookingFormBlock } from '../components/public/BookingFormBlock'
 import { BookingSuccessModal } from '../components/public/BookingSuccessModal'
 import { FooterBlock } from '../components/public/FooterBlock'
@@ -20,11 +20,17 @@ export const PublicCompanyPage: React.FC = () => {
   const [isNotFound, setIsNotFound] = useState<boolean>(false)
   const [retryCount, setRetryCount] = useState<number>(0)
 
+  // Body type selection for instant price recalculation (sedan, crossover, suv)
+  const [selectedBodyType, setSelectedBodyType] = useState<BodyType>('sedan')
+
   // Selected services state for multi-selection
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([])
 
   // Modal state when a booking is created
   const [createdBooking, setCreatedBooking] = useState<Booking | null>(null)
+
+  // Track if booking form is visible on screen to smoothly hide the floating sticky bar
+  const [isBookingVisible, setIsBookingVisible] = useState<boolean>(false)
 
   useEffect(() => {
     let isCurrent = true
@@ -52,6 +58,15 @@ export const PublicCompanyPage: React.FC = () => {
           if (res.services.length > 0 && res.services[0]) {
             setSelectedServiceIds([res.services[0].id])
           }
+
+          // Clean URL slug: replace %20 or uppercase with clean studio slug without page reload
+          if (typeof window !== 'undefined' && res.company.slug) {
+            const currentPath = window.location.pathname
+            const expectedPath = `/c/${res.company.slug}`
+            if (currentPath !== expectedPath && decodeURIComponent(currentPath) !== expectedPath) {
+              window.history.replaceState(null, '', expectedPath)
+            }
+          }
         }
       })
       .catch((err) => {
@@ -68,6 +83,56 @@ export const PublicCompanyPage: React.FC = () => {
       isCurrent = false
     }
   }, [slug, retryCount])
+
+  // Dynamic OpenGraph, Meta Description & Document Title for WhatsApp Link Previews
+  useEffect(() => {
+    if (!data?.company) return
+    const company = data.company
+    const title = `${company.name} — Онлайн-расчет стоимости и запись`
+    const description =
+      'Выберите кузов авто, отметьте нужные услуги и узнайте предварительную стоимость за 1 минуту.'
+    const imageUrl =
+      company.design_settings.hero_image ||
+      data.gallery_photos[0]?.image_url ||
+      '/favicon.svg'
+
+    document.title = title
+
+    const setMetaTag = (attrName: string, attrVal: string, content: string) => {
+      let meta = document.querySelector(`meta[${attrName}="${attrVal}"]`)
+      if (!meta) {
+        meta = document.createElement('meta')
+        meta.setAttribute(attrName, attrVal)
+        document.head.appendChild(meta)
+      }
+      meta.setAttribute('content', content)
+    }
+
+    setMetaTag('name', 'description', description)
+    setMetaTag('property', 'og:title', title)
+    setMetaTag('property', 'og:description', description)
+    setMetaTag('property', 'og:image', imageUrl)
+    setMetaTag('property', 'og:type', 'website')
+  }, [data])
+
+  // IntersectionObserver on booking section to hide floating sticky calculation bar
+  useEffect(() => {
+    if (!data) return
+    const el = document.getElementById('booking-section')
+    if (!el) return
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsBookingVisible(entry ? entry.isIntersecting : false)
+      },
+      {
+        threshold: 0.1,
+      }
+    )
+
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [data])
 
   const handleRetry = () => {
     invalidateStudioCache()
@@ -150,37 +215,41 @@ export const PublicCompanyPage: React.FC = () => {
       />
 
       <main className="flex-1">
-        {/* 1. Hero Screen */}
+        {/* 1. Hero Screen (Punchy contrast on the right, clear editorial copy on the left) */}
         <HeroBlock
           company={company}
           onScrollToServices={handleScrollToServices}
           onScrollToBooking={handleScrollToBooking}
         />
 
-        {/* 2. Portfolio Gallery */}
+        {/* 2. Portfolio Gallery (Horizontal swipe carousel with counter and arrows) */}
         <PortfolioBlock photos={gallery_photos} brandColor={brandColor} />
 
-        {/* 3. Services Catalog with Multi-Selection & Calculation */}
+        {/* 3. Services Catalog with Body Type Segmented Control & Sticky Calculation Bar */}
         <ServicesBlock
           company={company}
           services={services}
           selectedServiceIds={selectedServiceIds}
+          selectedBodyType={selectedBodyType}
+          onSelectBodyType={setSelectedBodyType}
           onToggleService={handleToggleService}
           onProceedToBooking={handleScrollToBooking}
+          isBookingVisible={isBookingVisible}
           brandColor={brandColor}
         />
 
-        {/* 4. Booking Form & Slot Picker */}
+        {/* 4. Booking Form (Time intervals, smart disabled/active WhatsApp button) */}
         <BookingFormBlock
           company={company}
           services={services}
           selectedServiceIds={selectedServiceIds}
+          selectedBodyType={selectedBodyType}
           onBookingCreated={(booking) => setCreatedBooking(booking)}
           brandColor={brandColor}
         />
       </main>
 
-      {/* 5. Footer Contacts & Schedule */}
+      {/* 5. Footer Contacts, Schedule & Responsive SVG Wordmark without clipping */}
       <FooterBlock company={company} schedule={weekly_schedule} brandColor={brandColor} />
 
       {/* Floating Demo Badge (Subtle, non-intrusive) */}

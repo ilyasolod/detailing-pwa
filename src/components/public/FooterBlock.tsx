@@ -24,7 +24,7 @@ export const FooterBlock: React.FC<FooterBlockProps> = ({
   const showAdminLink = !isSheetsMode()
 
   return (
-    <footer className="relative border-t border-white/[0.08] bg-[#08090A] pt-14 pb-16 text-xs text-zinc-400 overflow-hidden">
+    <footer className="relative border-t border-white/[0.08] bg-[#08090A] pt-14 pb-40 sm:pb-44 text-xs text-zinc-400 overflow-hidden">
       <div className="mx-auto max-w-4xl px-4 sm:px-6">
         
         {/* Main Footer Grid */}
@@ -149,14 +149,29 @@ export const FooterBlock: React.FC<FooterBlockProps> = ({
           </div>
         </div>
 
-        {/* Giant Monospace Brand Wordmark in Footer (Authoritative brand anchor inspired by Keel/Onward) */}
-        <div className="pt-10 pb-6 overflow-hidden select-none pointer-events-none">
-          <div
-            className="font-black tracking-tighter text-white/[0.05] uppercase truncate leading-none text-center"
-            style={{ fontSize: 'clamp(48px, 14vw, 120px)' }}
+        {/* Giant Responsive Brand Wordmark in Footer (Full width SVG, zero ellipsis clipping ...) */}
+        <div className="pt-12 pb-8 overflow-hidden select-none pointer-events-none w-full flex items-center justify-center">
+          <svg
+            viewBox="0 0 1000 130"
+            className="w-full h-auto max-h-[140px]"
+            preserveAspectRatio="xMidYMid meet"
           >
-            {company.name}
-          </div>
+            <text
+              x="50%"
+              y="60%"
+              textAnchor="middle"
+              dominantBaseline="middle"
+              className="font-black uppercase fill-white/[0.05]"
+              style={{
+                fontSize: `${Math.max(42, Math.min(125, Math.floor(1000 / (company.name.length * 0.62))))}px`,
+                fontWeight: 900,
+                letterSpacing: '-0.035em',
+                fontFamily: 'inherit',
+              }}
+            >
+              {company.name}
+            </text>
+          </svg>
         </div>
 
         {/* Bottom Credits & Copyright */}

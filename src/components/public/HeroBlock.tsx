@@ -32,17 +32,18 @@ export const HeroBlock: React.FC<HeroBlockProps> = ({
 
   return (
     <section className="relative w-full overflow-hidden border-b border-white/[0.08] bg-[#0C0D0E]">
-      {/* Background Hero Image with atmospheric vignette & deep dark gradient (Awwwards/Recent.design luxury style) */}
+      {/* Background Hero Image with atmospheric vignette & deep dark gradient */}
       <div className="absolute inset-0 z-0 pointer-events-none select-none">
         <img
           src={heroImage}
           alt={company.name}
-          className="h-full w-full object-cover object-center brightness-[0.32] contrast-[1.08] filter"
+          className="h-full w-full object-cover object-center brightness-[0.42] md:brightness-[0.55] contrast-[1.12] filter"
           loading="eager"
         />
-        {/* Cinematic multi-stop gradient transition for maximum typography legibility and depth */}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0C0D0E] via-[#0C0D0E]/70 to-[#0C0D0E]/50" />
-        <div className="absolute inset-0 bg-radial-[circle_at_top_right] from-transparent via-[#0C0D0E]/40 to-[#0C0D0E]/90" />
+        {/* Cinematic multi-stop gradient: strong contrast on the left for text, vivid car visibility on the right */}
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0C0D0E] via-[#0C0D0E]/60 to-[#0C0D0E]/40" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#0C0D0E] via-[#0C0D0E]/80 to-transparent" />
+        <div className="absolute inset-0 bg-radial-[circle_at_top_right] from-transparent via-[#0C0D0E]/30 to-[#0C0D0E]/80" />
       </div>
 
       {/* Main Content Container */}

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react'
+import React, { useState, useRef, useEffect, useCallback } from 'react'
 import type { GalleryPhoto } from '../../types/database'
 import { X, CaretLeft, CaretRight, ArrowsOutSimple } from '@phosphor-icons/react'
 
@@ -12,22 +12,39 @@ export const PortfolioBlock: React.FC<PortfolioBlockProps> = ({ photos }) => {
   const [activeSlideIndex, setActiveSlideIndex] = useState<number>(0)
   const scrollContainerRef = useRef<HTMLDivElement>(null)
 
-  // Listen to mobile horizontal scroll to update the active slide counter (e.g. 02 / 06)
+  // Track active slide based on scroll position
+  const handleScroll = useCallback(() => {
+    const el = scrollContainerRef.current
+    if (!el) return
+    const scrollLeft = el.scrollLeft
+    const card = el.firstElementChild as HTMLElement | null
+    const cardWidth = card ? card.offsetWidth : 300
+    const gap = 16
+    const index = Math.round(scrollLeft / (cardWidth + gap))
+    setActiveSlideIndex(Math.min(Math.max(index, 0), photos.length - 1))
+  }, [photos.length])
+
   useEffect(() => {
     const el = scrollContainerRef.current
     if (!el) return
-
-    const handleScroll = () => {
-      const scrollLeft = el.scrollLeft
-      const cardWidth = el.firstElementChild ? (el.firstElementChild as HTMLElement).offsetWidth : 1
-      const gap = 16
-      const index = Math.round(scrollLeft / (cardWidth + gap))
-      setActiveSlideIndex(Math.min(Math.max(index, 0), photos.length - 1))
-    }
-
     el.addEventListener('scroll', handleScroll, { passive: true })
     return () => el.removeEventListener('scroll', handleScroll)
-  }, [photos.length])
+  }, [handleScroll])
+
+  // Scroll one card left or right
+  const scrollStep = (direction: 'left' | 'right') => {
+    const el = scrollContainerRef.current
+    if (!el) return
+    const card = el.firstElementChild as HTMLElement | null
+    const cardWidth = card ? card.offsetWidth : 300
+    const gap = 16
+    const step = cardWidth + gap
+
+    el.scrollBy({
+      left: direction === 'right' ? step : -step,
+      behavior: 'smooth',
+    })
+  }
 
   // Keyboard navigation for fullscreen lightbox modal
   useEffect(() => {
@@ -51,8 +68,8 @@ export const PortfolioBlock: React.FC<PortfolioBlockProps> = ({ photos }) => {
 
   return (
     <section id="portfolio-section" className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
-      {/* Section Header with Monospace Micro-label and Two-Tone Heading */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-white/[0.08] pb-4">
+      {/* Section Header with Monospace Micro-label, Heading, and Carousel Navigation */}
+      <div className="flex items-end justify-between gap-4 border-b border-white/[0.08] pb-4">
         <div>
           <div className="font-mono-tag text-[11px] font-medium uppercase tracking-wider text-zinc-500">
             // 01 ПОРТФОЛИО
@@ -66,19 +83,40 @@ export const PortfolioBlock: React.FC<PortfolioBlockProps> = ({ photos }) => {
           </h2>
         </div>
 
-        {/* Counter in Monospace */}
+        {/* Counter & Arrow Navigation */}
         <div className="flex items-center gap-2">
-          <span className="font-mono-tag text-xs font-semibold text-zinc-400 bg-white/[0.04] border border-white/[0.08] px-2.5 py-1 rounded">
+          <span className="font-mono-tag text-xs font-semibold text-zinc-400 bg-white/[0.04] border border-white/[0.08] px-2.5 py-1.5 rounded-lg select-none">
             {String(activeSlideIndex + 1).padStart(2, '0')} / {String(photos.length).padStart(2, '0')}
           </span>
+
+          {photos.length > 1 && (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => scrollStep('left')}
+                aria-label="Предыдущее фото"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.03] text-zinc-300 hover:text-white hover:bg-white/[0.08] hover:border-white/20 transition-all cursor-pointer"
+              >
+                <CaretLeft size={16} weight="bold" />
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollStep('right')}
+                aria-label="Следующее фото"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.03] text-zinc-300 hover:text-white hover:bg-white/[0.08] hover:border-white/20 transition-all cursor-pointer"
+              >
+                <CaretRight size={16} weight="bold" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Mobile Stream (horizontal snap-scroll) / Desktop Grid */}
+      {/* Horizontal Swipe Carousel (Mobile touch-swipe + Desktop scroll / arrows) */}
       <div
         ref={scrollContainerRef}
-        className="mt-6 flex sm:grid sm:grid-cols-3 gap-4 overflow-x-auto sm:overflow-visible snap-x snap-mandatory sm:snap-none no-scrollbar pb-2 sm:pb-0"
-        style={{ scrollPaddingLeft: '16px' }}
+        className="mt-6 flex gap-4 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-3 pt-1 no-scrollbar cursor-grab active:cursor-grabbing"
+        style={{ scrollPaddingLeft: '4px' }}
       >
         {photos.map((photo, index) => (
           <div
@@ -92,7 +130,7 @@ export const PortfolioBlock: React.FC<PortfolioBlockProps> = ({ photos }) => {
                 setSelectedIndex(index)
               }
             }}
-            className="group relative flex-shrink-0 w-[82vw] max-w-[340px] sm:w-auto snap-center aspect-[4/5] cursor-pointer overflow-hidden rounded-2xl border border-white/[0.08] bg-zinc-900 focus:outline-none focus:border-white/40 transition-colors"
+            className="group relative flex-shrink-0 w-[78vw] sm:w-[280px] md:w-[320px] snap-start aspect-[4/5] cursor-pointer overflow-hidden rounded-2xl border border-white/[0.08] bg-zinc-900 focus:outline-none focus:border-white/40 transition-all hover:border-white/20 hover:shadow-xl"
             aria-label={`Открыть фотографию работы ${index + 1} из ${photos.length}`}
           >
             <img
@@ -106,7 +144,7 @@ export const PortfolioBlock: React.FC<PortfolioBlockProps> = ({ photos }) => {
 
             {/* Subtle bottom info bar */}
             <div className="absolute inset-x-0 bottom-0 flex items-center justify-between p-3.5 bg-gradient-to-t from-black/80 via-black/40 to-transparent">
-              <span className="font-mono-tag text-[11px] text-zinc-300">
+              <span className="font-mono-tag text-[11px] font-semibold text-zinc-300">
                 #{String(index + 1).padStart(2, '0')}
               </span>
               <span className="flex h-7 w-7 items-center justify-center rounded-md bg-white/10 text-white backdrop-blur-sm opacity-80 group-hover:opacity-100 transition-opacity">
@@ -117,7 +155,21 @@ export const PortfolioBlock: React.FC<PortfolioBlockProps> = ({ photos }) => {
         ))}
       </div>
 
-      {/* Fullscreen Lightbox Modal (Accessible, lightweight, no third-party libs) */}
+      {/* Subtle indicator bar for mobile swipe feedback */}
+      {photos.length > 1 && (
+        <div className="mt-3 flex items-center justify-center gap-1.5 sm:hidden">
+          {photos.map((_, i) => (
+            <span
+              key={i}
+              className={`h-1 rounded-full transition-all duration-200 ${
+                activeSlideIndex === i ? 'w-5 bg-white' : 'w-1.5 bg-white/20'
+              }`}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Fullscreen Lightbox Modal */}
       {selectedIndex !== null && (
         <div
           role="dialog"
