@@ -1,34 +1,117 @@
-# AGENTS.md
+# AGENTS.md — Детейлинг PWA & Генератор Мультилендингов
 
-Project-specific guidance for AI coding agents.
+Руководство для AI-агентов (старших инженеров и продуктовых разработчиков), работающих над проектом.
 
-<!-- ASTRYX:START -->
-Astryx v0.7.4 · 173 components
-CLI: run every command as `pnpm dlx @astryxdesign/cli@0.7.4 <cmd>` (shown below as `astryx ...`).
+---
 
-SETUP (once, in app entry e.g. main.tsx) — without these, components render unstyled:
-  import "@astryxdesign/core/reset.css";
-  import "@astryxdesign/core/astryx.css";
+## 1. О проекте и Бизнес-цели
 
-WORKFLOW — start every page from a template, never from scratch:
-1. `astryx build "<idea>"` — names the template to scaffold from and the parts it lacks.
-2. `astryx template <name> <path>` — scaffold it; keep its frame, gap and padding; replace the content.
-3. `astryx template <Block>` for parts it lacks; `astryx component <Name>` to read props before using one.
-Changing an existing page? Keep it: skip step 2 and add blocks/components inside its sections.
+Проект — **PWA-платформа и фабрика конверсионных сайтов для детейлинг-центров и автосервисов Алматы**.
+Из мастер-шаблона автоматически генерируются десятки персонализированных сайтов для студий на основе данных из папок `clients/<slug>/` и Excel-таблицы лидов:
+`C:\Users\ilyas\Desktop\поиск клиентов\парс лиды\ДетейлингЛиды.xlsx` (зеркало в корне проекта: `ДетейлингЛиды.xlsx`).
 
-RULES:
-- No <div> — components handle all layout and spacing.
-- Read `astryx docs layout` before changing a template's frame.
-- Dense data = rows (Table, List/Item), not Card-wrapped lists. Badge = counts only.
-- Style with component props first, then Tailwind utilities backed by tokens. No raw hex/px.
-- Palettes and custom colors go through the theme, never :root overrides. Run `astryx theme add <slug>` to import; `theme eject <slug>` only forks source. See `astryx docs theme`.
-- SELF-CHECK: re-read the file; replace any style={{…}}, raw <div>/<span>, imported .css/@apply, or hardcoded/arbitrary value (bg-[#fff], p-[13px]) with the component or a token-backed utility.
+* **Боевой стенд демо-сайтов:** [https://detdemo.pages.dev](https://detdemo.pages.dev)
+* **Проект в Cloudflare Pages:** `detdemo`
+* **Роутинг:** `/c/:slug` (например, `/c/303-detailing`, `/c/carlion`, `/c/cwd`)
+* **Тестовый WhatsApp владельца (для проверок лидов):** `77754757243` (`+7 775 475 72 43`)
 
-`astryx help` lists every command. Key ones beyond the workflow:
-  search "<query>"   find any component / hook / doc / template
-  discover <words>   integrations you could add
-  docs <topic>       getting-started, principles, tokens, theme … (`astryx docs` lists all)
-  docs cli           commands and API reference
-  docs authoring     build an integration package, and every field it holds
-  upgrade --from <old version> --apply   run after a dependency bump
-<!-- ASTRYX:END -->
+---
+
+## 2. Структура проекта и ключевые файлы
+
+```text
+├── clients/                       # База данных клиентов (каждая папка = студия)
+│   ├── <slug>/
+│   │   ├── client.json           # Конфиг студии (название, слоган, цены, услуги, фото, факты)
+│   │   ├── logo.webp             # Реальный логотип студии
+│   │   └── photos/
+│   │       ├── hero.webp         # Фон первого экрана (сочный детейлинг)
+│   │       └── work-1..5.webp    # Реальные фотографии готовых работ (ТОЛЬКО АВТО)
+├── src/
+│   ├── components/public/
+│   │   ├── PublicHeader.tsx      # Липкая шапка: адаптивный логотип студии + кнопка «Записаться»
+│   │   ├── HeroBlock.tsx         # Главный экран: контраст слева, яркое авто справа
+│   │   ├── PortfolioBlock.tsx    # Горизонтальная свайп-карусель работ + Lightbox
+│   │   ├── ServicesBlock.tsx     # Прайс-лист: переключатель кузова (Седан/Кроссовер/Внедорожник) + плашка
+│   │   ├── BookingFormBlock.tsx  # Форма: интервалы (Утро/День/Вечер) + умная кнопка WhatsApp
+│   │   └── FooterBlock.tsx       # Контакты, график, адаптивный SVG-логотип бренда на всю ширину
+│   ├── lib/
+│   │   └── data-provider.ts      # Нормализация слагов, адаптация client.json, генерация чека в WhatsApp
+│   └── pages/
+│       └── PublicCompanyPage.tsx # Мастер-страница студии, синхронизация слага, OpenGraph
+├── scripts/
+│   └── client-factory.mjs        # Скрипт сборки demos-build (копирует clients/ в dist-demos)
+└── dist-demos/                   # Папка артефактов сборки для Cloudflare Pages
+```
+
+---
+
+## 3. Реализованная функциональность мастер-шаблона
+
+1. **Чистые URL (Slug) без `%20` и динамический OpenGraph:**
+   - Слаги всегда в нижнем регистре через дефис: `/c/303-detailing`, `/c/carlion`.
+   - Если пользователь переходит по ссылке со спецсимволами (`/c/Car%20Lion`), роутер мягко заменяет адрес в браузере на чистый `/c/carlion`.
+   - В `<head>` динамически генерируются `document.title`, `og:title`, `og:description`, `og:image` под конкретную студию для красивого сниппета в WhatsApp.
+2. **Переключатель типа кузова (Segmented Control):**
+   - Над прайс-листом: Седан/Купе (×1.0), Кроссовер/Универсал (×1.2), Внедорожник/Минивэн (×1.4) с минималистичными SVG-иконками авто.
+   - Цены и сумма пересчитываются мгновенно с округлением до `1 000 ₸`.
+   - В карточках услуг сохранено время выполнения (`~3 часа`), а в нижней плашке суммирование часов убрано (`Выбрано: 2 усл. • Кроссовер • от 45 000 ₸`).
+3. **Адаптивный текст бренда в футере без обрезки `...`:**
+   - Убран `truncate`. Используется векторный SVG с динамическим размером шрифта под длину названия студии.
+   - Футеру задан `padding-bottom: 160px` (`pb-40`), плашка не перекрывает контент.
+4. **Умная кнопка записи через WhatsApp:**
+   - Если имя или телефон не заполнены — кнопка подсказывает: `«Введите имя и телефон для записи через WhatsApp»`.
+   - При клике на неактивную кнопку фокус плавно ставится на первое незаполненное поле с анимацией подсветки.
+   - При заполнении — кнопка загорается изумрудным цветом WhatsApp (`#25D366`) с текстом `«Записаться через WhatsApp →»`.
+5. **Интервалы времени заезда:**
+   - 3 карточки: 🌅 Утро (`09:00 – 12:00`), ☀️ День (`12:00 – 16:00`), 🌙 Вечер (`16:00 – 20:00`).
+6. **Поведение плавающей плашки:**
+   - Фиксирована внизу (`bottom: 12px; z-index: 50`).
+   - Через `IntersectionObserver` на `#booking-section` плавно прячется вниз экрана (`translate-y-[150%] opacity-0`), когда форма заявки видна, и возвращается при скролле вверх.
+7. **Горизонтальная свайп-карусель портфолио:**
+   - Горизонтальный свайп с `snap-start`, кнопками-стрелками `←` и `→`, счетчиком (`01 / 05`) и Lightbox-просмотром по клику.
+8. **Структурированный чек в WhatsApp:**
+   - Сообщение формируется как аккуратный товарный чек (Студия, Марка/Модель, Кузов, Услуги с ценами, Итого от, Дата, Интервал, Имя, Телефон).
+
+---
+
+## 4. СТРОГИЕ ПРАВИЛА И ЗАПРЕТЫ (КРИТИЧЕСКИ ВАЖНО)
+
+### ❌ ЧТО КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО:
+1. **Никакой отсебятины в названиях студий:**
+   Название студии должно быть **СТРОГО 1-в-1 как в 1-й колонке таблицы `ДетейлингЛиды.xlsx`**.
+   - Написано в таблице `Carlion` — значит строго `Carlion` (не «Car Lion», не «Car-Lion»)!
+   - Написано `Ali_Pdr_service` — значит отображаем корректно без искажений.
+2. **Никаких фейковых сгенерированных логотипов:**
+   Запрещено генерировать кружочки с буквами инициалов через SVG! У каждой компании в таблице (колонка 7 `Соцсети`) есть **Instagram-аккаунт**. Нужно брать **настоящий официальный логотип / аватарку студии** в хорошем качестве.
+3. **Никакого мусора и левых предметов в портфолио:**
+   В галерею «Наши работы» категорически запрещено ставить:
+   - Шоколадки (Баунти и т.д.), еду, напитки, стаканчики кофе.
+   - Пустые диваны, ресепшены, зоны ожидания, полы, плитку.
+   - Стенды с инструментами, полки с химией, ракели, скребки.
+   - Сертификаты, дипломы, прайс-листы на листах А4.
+   - Лица людей, селфи, сотрудников в спецовках.
+   - Здания издалека, парковки, рекламные щиты.
+   - Стандартный Unsplash с яхтами в порту Монако!
+4. **В портфолио должны быть ТОЛЬКО РЕАЛЬНЫЕ АВТОМОБИЛИ:**
+   - Зеркальный глянец кузова после полировки.
+   - Нанесение керамики / гидрофобные капли крупным планом.
+   - Оклейка полиуретановой бронепленкой (PPF) на реальном авто.
+   - Идеально чистый кожаный салон после химчистки (без лишних предметов).
+   - Чистые колесные диски и оптика.
+
+---
+
+## 5. Команды сборки и деплоя
+
+```bash
+# 1. Проверка типов TypeScript
+pnpm exec tsc -b
+
+# 2. Сборка единого демо-портала (компилирует Vite + копирует clients/ в dist-demos)
+pnpm run demos:build
+
+# 3. Деплой на Cloudflare Pages
+npx wrangler pages deploy dist-demos --project-name=detdemo --branch=main
+```
+Сайт доступен сразу на: `https://detdemo.pages.dev/c/<slug>`
