@@ -1236,7 +1236,7 @@ function writeInfoTxt(studio) {
     `Слоган: ${studio.tagline}`,
     `Адрес: ${studio.address}`,
     `Телефон: ${studio.phone}`,
-    `WhatsApp (тестовый): 77754757243`,
+    `WhatsApp (тестовый): 77777777777`,
     `2GIS Карточка: ${studio.gisUrl}`,
     ``,
     `Преимущества / Факты:`,
@@ -1274,7 +1274,7 @@ async function run() {
       studioName: s.studioName,
       tagline: s.tagline,
       currency: "₸",
-      whatsapp: "77754757243",
+      whatsapp: "77777777777",
       ownerEmail: "",
       address: s.address,
       colors: {

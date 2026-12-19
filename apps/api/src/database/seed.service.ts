@@ -53,7 +53,7 @@ const THREE_STUDIOS: StudioSeedConfig[] = [
     description:
       'Профессиональный детейлинг, тонирование, бронепленка и ремонт автостекол в Алматы',
     address: 'г. Алматы, ул. Гоголя, 184',
-    whatsappNumber: '77754757243',
+    whatsappNumber: '77777777777',
     gisUrl: 'https://2gis.kz/almaty/firm/70000001088451877',
     logoUrl: '/clients/boston-detailing/logo.webp',
     logoStyle: 'plain',
@@ -126,7 +126,7 @@ const THREE_STUDIOS: StudioSeedConfig[] = [
     description:
       'Премиальный детейлинг, восстановительная полировка и защита кузова в Алматы',
     address: 'г. Алматы, проспект Абая, 44/2',
-    whatsappNumber: '77754757243',
+    whatsappNumber: '77777777777',
     gisUrl: 'https://2gis.kz/almaty/firm/70000001053457195',
     logoUrl: '/clients/303-detailing/logo.webp',
     logoStyle: 'plain',
@@ -206,7 +206,7 @@ const THREE_STUDIOS: StudioSeedConfig[] = [
     description:
       'Детейлинг-центр Штаб: нанокерамика, полировка и оклейка полиуретановой плёнкой в Алматы',
     address: 'г. Алматы, ул. Каныша Сатпаева, 30а к4',
-    whatsappNumber: '77754757243',
+    whatsappNumber: '77777777777',
     gisUrl: 'https://2gis.kz/almaty/search/%D0%A8%D1%82%D0%B0%D0%B1%20%D0%B4%D0%B5%D1%82%D0%B5%D0%B9%D0%BB%D0%B8%D0%BD%D0%B3',
     logoUrl: '/clients/shtab/logo.webp',
     logoStyle: 'plain',
@@ -336,6 +336,7 @@ export class SeedService implements OnApplicationBootstrap {
           name = EXCLUDED.name,
           description = EXCLUDED.description,
           address = EXCLUDED.address,
+          whatsapp_number = EXCLUDED.whatsapp_number,
           gis_url = EXCLUDED.gis_url,
           logo_url = EXCLUDED.logo_url,
           hero_image = EXCLUDED.hero_image`,

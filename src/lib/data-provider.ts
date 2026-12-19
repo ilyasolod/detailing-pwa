@@ -170,7 +170,7 @@ export function adaptClientJsonToPublicData(
     description: json.tagline || 'Профессиональный детейлинг автомобилей',
     logo_url: json.logoUrl || null,
     address: json.address || 'г. Алматы',
-    whatsapp_number: json.whatsapp || '77754757243',
+    whatsapp_number: json.whatsapp || '77777777777',
     timezone: 'Asia/Almaty',
     active: true,
     created_at: new Date().toISOString(),

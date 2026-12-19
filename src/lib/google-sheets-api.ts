@@ -295,7 +295,7 @@ export function adaptSheetsConfigToPublicData(
     description: 'Профессиональный детейлинг автомобилей в Алматы',
     logo_url: null,
     address: 'ул. Абая, 150/23, Алматы',
-    whatsapp_number: cfg.whatsapp || '77754757243',
+    whatsapp_number: cfg.whatsapp || '77777777777',
     timezone: 'Asia/Almaty',
     active: true,
     created_at: new Date().toISOString(),

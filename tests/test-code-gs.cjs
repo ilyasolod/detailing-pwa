@@ -58,7 +58,7 @@ console.log('With seconds ->', context.normalizeTimeValue('09:30:00'));
 console.log('Dash/empty ->', JSON.stringify(context.normalizeTimeValue('-')), JSON.stringify(context.normalizeTimeValue('')));
 
 console.log('\n--- 4. Testing Phone Normalization ---');
-console.log('Phone +7 775 475-72-43 ->', context.normalizePhone('+7 775 475-72-43'));
+console.log('Phone +7 777 777-77-77 ->', context.normalizePhone('+7 777 777-77-77'));
 
 console.log('\n--- 5. Testing Settings Resolution with various Russian headers ---');
 const mockSs = {
@@ -73,7 +73,7 @@ const mockSs = {
           ['Время закрытия (чч:мм)', '21:00'],
           ['Шаг слота, минут', '60'],
           ['Количество боксов (постов)', '3'],
-          ['Телефон WhatsApp', '+7 775 475 72 43'],
+          ['Телефон WhatsApp', '+7 777 777 77 77'],
           ['Email для уведомлений', 'owner@detail.kz'],
           ['Название студии', 'Detail Lab Pro'],
           ['Макс дней вперед', '45']
@@ -92,7 +92,7 @@ if (resolved.openTime !== '10:00') throw new Error('openTime mismatch');
 if (resolved.closeTime !== '21:00') throw new Error('closeTime mismatch');
 if (resolved.slotStepMin !== 60) throw new Error('slotStepMin mismatch');
 if (resolved.boxesCount !== 3) throw new Error('boxesCount mismatch');
-if (resolved.whatsapp !== '77754757243') throw new Error('whatsapp mismatch');
+if (resolved.whatsapp !== '77777777777') throw new Error('whatsapp mismatch');
 if (resolved.maxDaysAhead !== 45) throw new Error('maxDaysAhead mismatch');
 if (resolved.ownerEmail !== 'owner@detail.kz') throw new Error('ownerEmail mismatch');
 

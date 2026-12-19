@@ -82,7 +82,7 @@ async function run() {
       company_id: 'mock-comp',
       public_code: 'KZ-1042',
       client_name: 'Ильяс',
-      client_phone: '+7 775 475 72 43',
+      client_phone: '+7 777 777 77 77',
       car_make: 'Porsche',
       car_model: '911 Carrera',
       services_snapshot: [
@@ -107,7 +107,7 @@ async function run() {
       studioName: 'Royal Diamond Premium Automotive Detailing Center',
       tagline: 'Комплексный уход за эксклюзивными автомобилями',
       currency: '₸',
-      whatsapp: '77754757243',
+      whatsapp: '77777777777',
       address: 'г. Алматы, пр. Достык, 250',
       logoUrl: '',
       logoStyle: 'plain',

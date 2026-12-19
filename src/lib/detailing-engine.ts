@@ -142,7 +142,7 @@ export function initializeDetailingStore(): void {
         comp.whatsapp_number === '77019876543' ||
         comp.whatsapp_number === '77025554433'
       ) {
-        comp.whatsapp_number = '77754757243'
+        comp.whatsapp_number = '77777777777'
         modified = true
       }
     })
@@ -689,12 +689,12 @@ export function formatDurationHuman(minutes: number): string {
 }
 
 export function normalizeWhatsAppNumber(raw?: string): string {
-  if (!raw) return '77754757243'
+  if (!raw) return '77777777777'
   let clean = raw.replace(/\D/g, '')
   if (clean.startsWith('8') && clean.length === 11) {
     clean = '7' + clean.slice(1)
   }
-  if (!clean) return '77754757243'
+  if (!clean) return '77777777777'
   return clean
 }
 

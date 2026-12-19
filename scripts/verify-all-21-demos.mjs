@@ -145,7 +145,7 @@ async function main() {
       // 5. Check if booking CTA works and links to test phone
       const waFound = await page.evaluate(() => {
         const links = Array.from(document.querySelectorAll('a')).map(a => a.href);
-        return links.some(l => l.includes('77754757243') || l.includes('7754757243'));
+        return links.some(l => l.includes('77777777777') || l.includes('7777777777'));
       });
 
       // Validate checks

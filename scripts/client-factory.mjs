@@ -139,7 +139,7 @@ function commandNew(rawSlug) {
     studioName: prettyName || 'Детейлинг Студия',
     tagline: 'Профессиональный детейлинг автомобилей: полировка, керамика, химчистка',
     currency: '₸',
-    whatsapp: '77754757243',
+    whatsapp: '77777777777',
     ownerEmail: '',
     address: 'г. Алматы, ул. Абая, 150',
     colors: {

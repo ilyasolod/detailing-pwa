@@ -65,11 +65,11 @@ describe('Detailing Centers PWA — Full ТЗ Verification Suite', () => {
 
     expect(detailLab).not.toBeNull()
     expect(detailLab?.company.name).toBe('Detail Lab')
-    expect(detailLab?.company.whatsapp_number).toBe('77754757243')
+    expect(detailLab?.company.whatsapp_number).toBe('77777777777')
 
     expect(autoStudio).not.toBeNull()
     expect(autoStudio?.company.name).toBe('Auto Studio')
-    expect(autoStudio?.company.whatsapp_number).toBe('77754757243')
+    expect(autoStudio?.company.whatsapp_number).toBe('77777777777')
 
     expect(nonExistent).toBeNull()
   })
@@ -214,7 +214,7 @@ describe('Detailing Centers PWA — Full ТЗ Verification Suite', () => {
 
     const waLink = buildWhatsAppLink(company, booking)
 
-    expect(waLink).toContain('https://wa.me/77754757243?text=')
+    expect(waLink).toContain('https://wa.me/77777777777?text=')
     const decodedMessage = decodeURIComponent(waLink.split('text=')[1])
 
     expect(decodedMessage).toContain('НОВАЯ ЗАЯВКА №DL-001')

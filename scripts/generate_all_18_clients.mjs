@@ -463,7 +463,7 @@ async function processStudio(s, index) {
 Название: ${s.studioName}
 Слоган: ${s.tagline}
 Адрес: ${s.address}
-WhatsApp для теста: +7 775 475 72 43
+WhatsApp для теста: +7 777 777 77 77
 Статус: Демо-режим (готов к показу клиенту)
 
 === УСЛУГИ И ЦЕНЫ ===
@@ -482,7 +482,7 @@ ${s.services.map(srv => `• ${srv.name} — от ${srv.price.toLocaleString('ru
     studioName: s.studioName,
     tagline: s.tagline,
     currency: '₸',
-    whatsapp: '77754757243',
+    whatsapp: '77777777777',
     ownerEmail: '',
     address: s.address,
     colors: {
