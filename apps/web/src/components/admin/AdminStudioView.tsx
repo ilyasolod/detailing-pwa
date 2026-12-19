@@ -972,7 +972,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                             </div>
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-2 lg:justify-end flex-shrink-0">
+                          <div className="flex flex-wrap items-center gap-2 lg:justify-end lg:max-w-[52%]">
                             <div
                               className="tnum text-base font-extrabold mr-2"
                               style={{ color: 'var(--s-accent-text)' }}
@@ -1207,9 +1207,9 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
 
             {/* ─── TAB 4: SCHEDULE & BLOCKS ─── */}
             {activeTab === 'schedule' && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="liquid-glass rounded-[22px] p-6 space-y-4">
-                  <div className="flex items-center justify-between">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                <div className="liquid-glass rounded-[22px] p-5 sm:p-6 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-base font-bold text-white">
                       Еженедельный график
                     </h3>
@@ -1226,7 +1226,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                     {scheduleDraft.map((day, idx) => (
                       <div
                         key={day.weekday}
-                        className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.03] border border-white/[0.06] px-3.5 py-2.5 text-xs"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/[0.03] border border-white/[0.06] px-3.5 py-2.5 text-xs"
                       >
                         <label className="flex items-center gap-2 font-semibold text-white cursor-pointer">
                           <input
@@ -1282,19 +1282,19 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                   </div>
                 </div>
 
-                <div className="liquid-glass rounded-[22px] p-6 space-y-4">
+                <div className="liquid-glass rounded-[22px] p-5 sm:p-6 space-y-4">
                   <h3 className="text-base font-bold text-white">
                     Блокировка боксов (санитарный / тех. час)
                   </h3>
                   <form onSubmit={handleCreateBlock} className="space-y-3">
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                       <input
                         type="date"
                         value={blockForm.date}
                         onChange={(e) =>
                           setBlockForm({ ...blockForm, date: e.target.value })
                         }
-                        className="s-input px-3 py-2 text-xs"
+                        className="s-input col-span-2 sm:col-span-1 min-w-0 w-full px-3 py-2 text-xs"
                       />
                       <input
                         type="time"
@@ -1305,7 +1305,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                             startTime: e.target.value,
                           })
                         }
-                        className="s-input px-3 py-2 text-xs"
+                        className="s-input min-w-0 w-full px-3 py-2 text-xs"
                       />
                       <input
                         type="time"
@@ -1316,7 +1316,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                             endTime: e.target.value,
                           })
                         }
-                        className="s-input px-3 py-2 text-xs"
+                        className="s-input min-w-0 w-full px-3 py-2 text-xs"
                       />
                     </div>
                     <input
@@ -1374,10 +1374,10 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
 
             {/* ─── TAB 5: BRAND COLOR & SECURITY SETTINGS ─── */}
             {activeTab === 'settings' && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
                 <form
                   onSubmit={handleSaveSettings}
-                  className="liquid-glass rounded-[22px] p-6 space-y-4 lg:col-span-2"
+                  className="liquid-glass rounded-[22px] p-5 sm:p-6 space-y-4 lg:col-span-2"
                 >
                   <h3 className="text-base font-bold text-white">
                     Фирменный стиль и параметры студии
@@ -1479,7 +1479,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                               primaryColor: e.target.value,
                             })
                           }
-                          className="s-input px-3.5 py-2.5 text-sm font-mono-tag w-36"
+                          className="s-input flex-1 min-w-0 px-3.5 py-2.5 text-sm font-mono-tag"
                         />
                       </div>
                     </div>
@@ -1497,7 +1497,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
 
                 <form
                   onSubmit={handleChangeLogin}
-                  className="liquid-glass rounded-[22px] p-6 space-y-4"
+                  className="liquid-glass rounded-[22px] p-5 sm:p-6 flex flex-col gap-4 h-full"
                 >
                   <div>
                     <h3 className="text-base font-bold text-white">
@@ -1547,7 +1547,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                   <button
                     type="submit"
                     disabled={loginChangeLoading}
-                    className="liquid-tile w-full rounded-full py-3 text-xs font-bold text-white cursor-pointer disabled:opacity-50"
+                    className="liquid-tile mt-auto w-full rounded-full py-3 text-xs font-bold text-white cursor-pointer disabled:opacity-50"
                   >
                     {loginChangeLoading ? 'Сохранение...' : 'Изменить логин'}
                   </button>
@@ -1555,11 +1555,16 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
 
                 <form
                   onSubmit={handleChangePassword}
-                  className="liquid-glass rounded-[22px] p-6 space-y-4"
+                  className="liquid-glass rounded-[22px] p-5 sm:p-6 flex flex-col gap-4 h-full"
                 >
-                  <h3 className="text-base font-bold text-white">
-                    Смена пароля владельца
-                  </h3>
+                  <div>
+                    <h3 className="text-base font-bold text-white">
+                      Смена пароля владельца
+                    </h3>
+                    <p className="mt-1 text-xs text-zinc-400">
+                      После обновления потребуется повторный вход на других устройствах
+                    </p>
+                  </div>
                   <div>
                     <label className="block text-xs text-zinc-400 mb-1">
                       Текущий пароль
@@ -1567,6 +1572,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                     <input
                       type="password"
                       required
+                      autoComplete="current-password"
                       value={pwdForm.currentPassword}
                       onChange={(e) =>
                         setPwdForm({
@@ -1585,6 +1591,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                       type="password"
                       required
                       minLength={8}
+                      autoComplete="new-password"
                       value={pwdForm.newPassword}
                       onChange={(e) =>
                         setPwdForm({ ...pwdForm, newPassword: e.target.value })
@@ -1595,7 +1602,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                   <button
                     type="submit"
                     disabled={pwdChangeLoading}
-                    className="liquid-tile w-full rounded-full py-3 text-xs font-bold text-white cursor-pointer disabled:opacity-50"
+                    className="liquid-tile mt-auto w-full rounded-full py-3 text-xs font-bold text-white cursor-pointer disabled:opacity-50"
                   >
                     {pwdChangeLoading ? 'Сохранение...' : 'Обновить пароль'}
                   </button>
@@ -1681,7 +1688,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                 className="s-input px-3.5 py-2.5 text-sm"
               />
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               <input
                 type="date"
                 required
@@ -1689,7 +1696,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                 onChange={(e) =>
                   setManualForm({ ...manualForm, date: e.target.value })
                 }
-                className="s-input px-2.5 py-2 text-xs"
+                className="s-input col-span-2 sm:col-span-1 min-w-0 w-full px-2.5 py-2 text-xs"
               />
               <input
                 type="time"
@@ -1698,7 +1705,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                 onChange={(e) =>
                   setManualForm({ ...manualForm, startTime: e.target.value })
                 }
-                className="s-input px-2.5 py-2 text-xs"
+                className="s-input min-w-0 w-full px-2.5 py-2 text-xs"
               />
               <input
                 type="time"
@@ -1707,7 +1714,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                 onChange={(e) =>
                   setManualForm({ ...manualForm, endTime: e.target.value })
                 }
-                className="s-input px-2.5 py-2 text-xs"
+                className="s-input min-w-0 w-full px-2.5 py-2 text-xs"
               />
             </div>
             <div className="flex justify-end gap-2 pt-2">
@@ -1745,14 +1752,14 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                 required
                 value={rescheduleDate}
                 onChange={(e) => setRescheduleDate(e.target.value)}
-                className="s-input px-3 py-2.5 text-xs"
+                className="s-input min-w-0 w-full px-3 py-2.5 text-xs"
               />
               <input
                 type="time"
                 required
                 value={rescheduleTime}
                 onChange={(e) => setRescheduleTime(e.target.value)}
-                className="s-input px-3 py-2.5 text-xs"
+                className="s-input min-w-0 w-full px-3 py-2.5 text-xs"
               />
             </div>
             <div className="flex justify-end gap-2">

@@ -1,0 +1,8 @@
+name = "detailing-pwa-v2"
+compatibility_date = "2025-12-01"
+pages_build_output_dir = "dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "detailing-pwa-db"
+database_id = "1d41bfea-1bd8-4b45-b4e9-0cd663c94b7c"
