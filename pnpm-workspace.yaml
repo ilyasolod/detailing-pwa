@@ -1,10 +1,9 @@
 packages:
-  - '.'
-
+  - "apps/*"
 allowBuilds:
-  '@astryxdesign/core': true
   esbuild: true
-
-onlyBuiltDependencies:
-  - '@astryxdesign/core'
-  - esbuild
+  sharp: true
+  "@astryxdesign/core": true
+overrides:
+  "postcss@<8.5.23": 8.5.32
+  "semver@<6.3.2": 6.3.2

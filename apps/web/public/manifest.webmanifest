@@ -1,0 +1,19 @@
+{
+  "name": "Detailing PWA — Онлайн-запись и Управление Студией",
+  "short_name": "Detailing PWA",
+  "description": "Онлайн-запись и расчёт стоимости для детейлинг-центров",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0B0C0D",
+  "theme_color": "#111513",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

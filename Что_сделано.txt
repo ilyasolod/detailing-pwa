@@ -1,0 +1,45 @@
+ЧТО СДЕЛАНО (19.12.2026)
+=======================
+
+Краткое описание работ по проекту Detailing PWA v2 (активный контур: apps/web Next.js 15 + apps/api NestJS 11 + PostgreSQL 16).
+
+1. БЕЗОПАСНОСТЬ (аудит v3, находки №8–20)
+-----------------------------------------
+- №8 Demo-seed в production отключён по умолчанию (fail-closed). Запуск только при ALLOW_DEMO_SEED=true; пароли владельцев задаются через переменные окружения SEED_OWNER_PASSWORD_<SLUG>, без них студия пропускается.
+- №9 RLS переведён в строгий режим: миграция apps/api/sql/003_strict_tenant_rls.sql. Доступ к строкам только при совпадении company_id с transaction-local переменной app.current_company_id. Все запросы к тенантным таблицам выполняются через withTenant()/transaction с set_config.
+- №10 Внутренний прокси Next.js -> NestJS подписывает клиентский IP HMAC-секретом (INTERNAL_PROXY_SECRET, обязателен в production, >=24 символов). Заголовки X-Forwarded-For/CF-Connecting-IP принимаются только за доверенным прокси; добавлена валидация IP и защита от path traversal в /api/[...path].
+- №11 В production запрещён тихий fallback на встроенную PGlite: нужен DATABASE_URL либо явный USE_EMBEDDED_PG=true (для демо-стенда).
+- №12 Убрана утечка служебных полей (client_ip, idempotency_key) в ответах бронирования; повтор идемпотентности разрешён только при совпадении телефона.
+- №13 Валидация входных данных: безопасный normalizeSlug, проверка календарной даты, UUID-валидация параметров и serviceIds, защита Vite dev-сервера от обхода каталога.
+- №14 Унифицирован ответ при отсутствии членства (401 вместо 403); перенос брони проверяет будущее время, blocked_intervals и занятость боксов.
+- №15 Legacy Supabase Edge Functions: ai-chat требует пользовательский JWT, проверяет членство владельца, ограничивает длину сообщения и rate-limit по user.id; process-notifications требует x-cron-secret (сравнение constant-time). CORS ограничен.
+- №16 Добавлена смена логина (email) владельца: PATCH /api/auth/login (проверка текущего пароля, уникальность email без учёта регистра, инкремент token_version с отзывом старых сессий, перевыпуск HttpOnly-cookie и CSRF-токена, throttle 5/мин). В панели управления появилась форма «Смена логина (email)».
+- №17 CSP ужесточён: вместо script-src 'unsafe-inline' используется per-request nonce в apps/web/src/middleware.ts (script-src 'self' 'nonce-...' 'strict-dynamic'). Статический CSP из next.config.ts удалён.
+- №18 Добавлена фоновая очистка таблицы login_attempts (записи старше 1 суток, при старте и раз в час).
+- №19 Добавлена legacy-миграция supabase/migrations/009_lockdown_legacy_anon.sql: удаляет публичные SELECT-политики USING (true) и отзывает табличные права у роли anon (публичные RPC на SECURITY DEFINER продолжают работать).
+- №20 Закрыты уязвимые зависимости: postcss 8.4.31 -> 8.5.32, semver 6.3.1 -> 6.3.2 через overrides в pnpm-workspace.yaml. pnpm audit: 0 уязвимостей.
+
+2. ИНТЕРФЕЙС
+------------
+- С пользовательских страниц убраны технические подписи (PostgreSQL, bcrypt, «тенант», «мультитенант», Next.js/NestJS, Solvik и т.п.); документация сохранена.
+- Переработана вёрстка вкладки «Бренд и безопасность» в панели владельца: карточка «Фирменный стиль и параметры студии» теперь занимает всю ширину сверху (поля внутри в две колонки), а «Смена логина (email)» и «Смена пароля владельца» расположены рядом в нижнем ряду. Пустое пространство справа снизу убрано.
+
+3. ПРОВЕРКИ
+-----------
+- pnpm --filter @detailing/api build — успешно.
+- pnpm --filter @detailing/web build — успешно.
+- pnpm audit — 0 известных уязвимостей.
+- Рантайм-смоук в production-режиме: health 200, вход владельца, дашборд, смена логина (старый email -> 401, новый -> 200, возврат -> 200), публичная страница студии.
+- Браузерная проверка (Playwright) через публичную ссылку Cloudflare: вход в панель, вкладка «Бренд и безопасность», обе формы отображаются, технических подписей нет, ошибок CSP нет.
+
+4. ДЕМО-СТЕНД ДЛЯ ПРОВЕРКИ (CLOUDFLARE QUICK TUNNEL)
+--------------------------------------------------
+- Ссылка: https://gsm-charity-peer-signals.trycloudflare.com
+- Пример панели: https://gsm-charity-peer-signals.trycloudflare.com/c/boston-detailing/admin
+- Стенд работает, пока запущены локальные production-процессы API (:4000) и web (:3000) и туннель cloudflared на этом компьютере. Ссылка временная и меняется при перезапуске туннеля.
+- Логины/пароли демо-владельцев заданы через SEED_OWNER_PASSWORD_* и переданы отдельно.
+- Для постоянного хостинга на Cloudflare бесплатных статических Pages недостаточно: нужна внешняя PostgreSQL (Neon/Supabase) + Cloudflare Workers через @opennextjs/cloudflare либо платный контейнер/VPS.
+
+5. ОТЧЁТ
+--------
+- Полный отчёт с находками и проверками: docs/SECURITY_PENTEST_REPORT.md

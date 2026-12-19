@@ -1,0 +1,257 @@
+@import "tailwindcss";
+
+:root {
+  --s-font: var(--font-urbanist), var(--font-manrope), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --s-bg: #0B0D0C;
+  --s-glass: rgba(18, 22, 21, 0.58);
+  --s-glass-2: rgba(255, 255, 255, 0.07);
+  --s-glass-3: rgba(22, 27, 26, 0.94);
+  --s-well: rgba(255, 255, 255, 0.07);
+  --s-well-hover: rgba(255, 255, 255, 0.12);
+  --s-rim: rgba(255, 255, 255, 0.14);
+  --s-line: rgba(255, 255, 255, 0.09);
+  --s-line-2: rgba(255, 255, 255, 0.2);
+  --s-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.13), 0 30px 60px -30px rgba(0, 0, 0, 0.72);
+
+  /* Dynamic Brand Logo Colors (overridden per company slug at runtime) */
+  --s-accent: #22C55E;
+  --s-accent-hover: #4ADE80;
+  --s-accent-rgb: 34, 197, 94;
+  --s-on-accent: #07120A;
+  --s-accent-text: #6EE7B7;
+
+  --s-text: #F2F4F0;
+  --s-muted: #C2C7C1;
+  --s-faint: #929992;
+
+  color-scheme: dark;
+}
+
+html,
+body {
+  background-color: var(--s-bg);
+  color: var(--s-text);
+  font-family: var(--s-font);
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: clip;
+}
+
+.solvik-site {
+  font-family: var(--s-font);
+  background-color: var(--s-bg);
+  color: var(--s-text);
+}
+
+.font-mono-tag {
+  font-family: var(--font-mono);
+  font-feature-settings: "tnum" 1, "zero" 1;
+  letter-spacing: 0.04em;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ─── Solvik Frosted Glass & Dark Liquid Glass Surfaces ─── */
+.s-card {
+  background: var(--s-glass);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid var(--s-rim);
+  border-radius: 24px;
+  box-shadow: var(--s-shadow);
+}
+
+.s-tile {
+  background: var(--s-glass-2);
+  border: 1px solid var(--s-line);
+  border-radius: 18px;
+}
+
+.s-pill-bar {
+  background: rgba(18, 22, 21, 0.64);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid var(--s-rim);
+  border-radius: 999px;
+  box-shadow: var(--s-shadow);
+}
+
+/* Dynamic Brand Primary CTA (adapts halo & fill to company logo color) */
+.s-btn-brand {
+  background: linear-gradient(135deg, var(--s-accent-hover) 0%, var(--s-accent) 100%);
+  color: var(--s-on-accent);
+  font-weight: 700;
+  border-radius: 999px;
+  box-shadow:
+    0 0 0 3px rgba(var(--s-accent-rgb), 0.22),
+    0 10px 28px -6px rgba(var(--s-accent-rgb), 0.45);
+  transition:
+    transform 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    filter 140ms ease,
+    box-shadow 140ms ease;
+}
+.s-btn-brand:hover {
+  filter: brightness(1.06);
+  box-shadow:
+    0 0 0 4px rgba(var(--s-accent-rgb), 0.34),
+    0 14px 32px -6px rgba(var(--s-accent-rgb), 0.56);
+}
+.s-btn-brand:active:not(:disabled) {
+  transform: scale(0.965);
+}
+
+.s-input {
+  background: rgba(255, 255, 255, 0.055);
+  color: var(--s-text);
+  border: 1px solid var(--s-line);
+  border-radius: 14px;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+.s-input:focus {
+  outline: none;
+  border-color: var(--s-accent);
+  background: rgba(255, 255, 255, 0.085);
+  box-shadow: 0 0 0 3px rgba(var(--s-accent-rgb), 0.18);
+}
+.s-input::placeholder {
+  color: var(--s-faint);
+}
+
+.liquid-glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.068) 0%, rgba(255, 255, 255, 0.025) 100%);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 18px 40px -24px rgba(0, 0, 0, 0.75);
+}
+
+.liquid-tile {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.02) 100%);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  transition:
+    transform 180ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+.liquid-tile:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.095) 0%, rgba(255, 255, 255, 0.038) 100%);
+}
+.liquid-tile:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+/* ─── Tactile Motion & Stagger Animations ─── */
+@keyframes heroRise {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.hero-stagger-1 {
+  animation: heroRise 0.45s cubic-bezier(0.23, 1, 0.32, 1) 0s both;
+}
+.hero-stagger-2 {
+  animation: heroRise 0.5s cubic-bezier(0.23, 1, 0.32, 1) 0.06s both;
+}
+.hero-stagger-3 {
+  animation: heroRise 0.5s cubic-bezier(0.23, 1, 0.32, 1) 0.12s both;
+}
+.hero-stagger-4 {
+  animation: heroRise 0.5s cubic-bezier(0.23, 1, 0.32, 1) 0.18s both;
+}
+
+.reveal-section {
+  opacity: 0;
+  transform: translateY(20px);
+  transition:
+    opacity 0.55s cubic-bezier(0.23, 1, 0.32, 1),
+    transform 0.55s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.reveal-section.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-fade-up {
+  animation: fade-up 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes pricePop {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.animate-price-pop {
+  animation: pricePop 0.24s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .reveal-section {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

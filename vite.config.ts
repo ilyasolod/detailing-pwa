@@ -94,9 +94,26 @@ function clientsStaticPlugin(): Plugin {
             return next()
           }
 
-          const cleanPath = decodeURIComponent(req.url.split('?')[0].replace(/^\/clients\//, ''))
-          const filePath = path.resolve(clientsRootDir, cleanPath)
-          if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+          let cleanPath = '';
+          try {
+            cleanPath = decodeURIComponent(
+              req.url.split('?')[0].replace(/^\/clients\//, ''),
+            );
+          } catch {
+            res.statusCode = 400;
+            res.end('Bad Request');
+            return;
+          }
+          const filePath = path.resolve(clientsRootDir, cleanPath);
+          // Prevent path traversal outside the clients/ directory in dev server
+          const isInsideClients =
+            filePath === clientsRootDir ||
+            filePath.startsWith(clientsRootDir + path.sep);
+          if (
+            isInsideClients &&
+            fs.existsSync(filePath) &&
+            fs.statSync(filePath).isFile()
+          ) {
             const ext = path.extname(filePath).toLowerCase()
             const mimeTypes: Record<string, string> = {
               '.json': 'application/json',
@@ -115,7 +132,7 @@ function clientsStaticPlugin(): Plugin {
         // 2. Запрос к /client.json в режиме конкретного клиента
         if (req.url === '/client.json' || req.url.startsWith('/client.json?')) {
           const defaultSlug = process.env.VITE_DEFAULT_COMPANY_SLUG
-          if (defaultSlug) {
+          if (defaultSlug && /^[a-z0-9-]+$/i.test(defaultSlug)) {
             const clientJsonPath = path.resolve(clientsRootDir, defaultSlug, 'client.json')
             if (fs.existsSync(clientJsonPath)) {
               res.setHeader('Content-Type', 'application/json')

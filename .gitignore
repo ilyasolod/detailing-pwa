@@ -20,8 +20,14 @@ dist-ssr/
 dev-dist/
 
 # Client factory and archives
-clients/
+/clients/
+!apps/web/public/clients/
 archive/
+
+# Next.js, NestJS and Embedded PostgreSQL data
+.next/
+.pgdata/
+*.tsbuildinfo
 
 # Environment variables and secrets
 .env
@@ -55,3 +61,4 @@ skills-lock.json
 *копия*
 *copy*
 *.txt
+!Что_сделано.txt
